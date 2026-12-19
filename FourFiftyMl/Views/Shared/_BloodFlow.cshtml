@@ -1,0 +1,547 @@
+@* Donor -> bag -> patient blood-flow hero visual. Call: <partial name="_BloodFlow" /> ; drive it from JS with window.BloodFlow.set('O+', ['O+','A+','B+','AB+']) *@
+<style>
+    .flw {
+        position: relative;
+    }
+
+    .flw-pick {
+        padding: 14px 16px 4px;
+    }
+
+    .flw-ask {
+        margin: 0 0 8px;
+        font: 600 .95rem var(--f-display);
+        color: var(--ink);
+    }
+
+    .flw-chips {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .flw-chip {
+        font: 600 .92rem var(--f-display);
+        color: var(--brand-dark, #8f1022);
+        background: #fff;
+        border: 1.5px solid var(--brand-line);
+        border-radius: 10px;
+        padding: 7px 0;
+        cursor: pointer;
+        transition: all .2s;
+    }
+
+        .flw-chip:hover {
+            border-color: var(--brand);
+        }
+
+        .flw-chip[aria-pressed="true"] {
+            background: var(--brand);
+            color: #fff;
+            border-color: var(--brand);
+        }
+
+    .flw-stage {
+        overflow: hidden;
+        margin: 0 -4px;
+    }
+
+    .flw-svg {
+        width: 100%;
+        height: auto;
+        display: block;
+    }
+
+    .flw-cap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+        gap: 12px;
+        padding: 0 16px 6px;
+        align-items: start;
+    }
+
+        .flw-cap > div {
+            text-align: center;
+            min-width: 0;
+        }
+
+        .flw-cap strong {
+            display: block;
+            font-family: var(--f-display);
+            font-weight: 600;
+            font-size: 1.05rem;
+            color: var(--ink);
+        }
+
+    .flw-role {
+        font-weight: 500;
+        color: var(--muted);
+    }
+
+    .flw-cap small {
+        color: var(--muted);
+        font-size: .9rem;
+    }
+
+    .flw-who {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 6px;
+        margin-top: 8px;
+    }
+
+        .flw-who span {
+            font: 600 .95rem var(--f-display);
+            color: var(--brand);
+            background: var(--brand-soft);
+            border: 1px solid var(--brand-line);
+            border-radius: 99px;
+            padding: 3px 12px;
+        }
+
+    @@media (max-width: 520px) {
+        .flw-chips {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+
+        .flw-cap {
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .flw .run * {
+            animation: none !important;
+        }
+
+        .flw .pg {
+            stroke-dashoffset: 0;
+        }
+
+        .flw .lw {
+            transform: none !important;
+        }
+    }
+
+    .flw .empty-tube {
+        filter: grayscale(1) brightness(1.7) contrast(.5)
+    }
+
+    .flw .pg {
+        fill: none;
+        stroke: #fff;
+        stroke-width: 90;
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100
+    }
+
+    .flw .head {
+        fill: #ffb3bd;
+        opacity: 0;
+        offset-rotate: 0deg;
+        filter: drop-shadow(0 0 14px rgba(255,60,80,.95))
+    }
+
+    .flw .h1 {
+        offset-path: path("M285 457 C289 458 299 461 306 463 C314 464 321 465 328 465 C336 465 343 464 350 463 C357 462 365 461 372 460 C379 459 387 459 394 457 C401 456 408 453 415 450 C421 447 428 443 434 440 C441 436 447 433 453 429 C460 425 466 421 472 417 C478 413 484 408 490 405 C497 401 503 397 510 394 C516 391 523 388 530 386 C537 384 545 383 552 381 C559 380 566 379 574 379 C581 378 589 379 596 379 C603 380 610 382 617 384 C624 386 631 389 638 391 C645 394 652 397 659 399 C666 402 672 405 679 407 C686 409 694 411 701 413 C708 414 715 416 722 418 C729 419 736 421 744 423 C751 424 758 424 766 425 C773 425 780 426 788 426 C795 425 802 425 810 423 C817 422 824 420 831 418 C838 415 845 413 852 411 C859 408 866 405 872 401 C878 398 883 392 890 388 C896 384 903 381 909 377 C915 373 920 368 926 363 C931 358 937 353 942 348 C947 343 951 337 956 331 C961 326 966 320 971 315 C976 309 980 303 984 297 C988 291 991 284 995 278 C999 272 1004 266 1008 260 C1013 254 1017 248 1021 242 C1025 236 1028 229 1032 223 C1035 216 1039 210 1043 204 C1047 198 1051 192 1055 186 C1060 180 1064 174 1068 168 C1072 162 1077 156 1082 150 C1086 144 1090 138 1095 133 C1100 127 1105 122 1110 116 C1115 111 1120 105 1125 100 C1130 95 1136 90 1141 85 C1147 80 1152 75 1158 71 C1164 66 1170 62 1176 58 C1182 55 1189 51 1196 48 C1202 45 1209 42 1216 40 C1223 38 1230 36 1238 35 C1245 34 1252 33 1260 33 C1267 33 1275 34 1282 36 C1289 37 1296 39 1303 43 C1309 46 1315 51 1320 56 C1325 61 1329 68 1333 74 C1336 81 1338 88 1340 95 C1342 102 1342 109 1343 117 C1344 124 1345 131 1345 139 C1345 146 1345 153 1345 161 C1345 168 1345 176 1345 183 C1345 190 1345 201 1345 205")
+    }
+
+    .flw .h2 {
+        offset-path: path("M1344 614 C1344 618 1344 629 1344 636 C1344 644 1343 651 1344 658 C1345 666 1348 673 1351 680 C1353 687 1356 694 1359 700 C1363 706 1367 712 1372 718 C1377 723 1383 729 1389 733 C1395 737 1401 741 1408 745 C1414 748 1421 750 1428 752 C1435 754 1443 756 1450 757 C1457 758 1465 759 1472 759 C1480 759 1487 758 1494 757 C1502 756 1509 755 1516 754 C1524 752 1531 750 1538 748 C1545 746 1552 743 1559 740 C1565 737 1572 734 1579 730 C1585 727 1591 723 1598 719 C1604 715 1610 711 1616 707 C1622 702 1628 698 1634 693 C1639 688 1645 684 1651 679 C1656 674 1661 668 1667 663 C1672 658 1677 652 1682 647 C1686 641 1691 635 1696 630 C1700 624 1705 618 1710 613 C1715 607 1721 603 1725 597 C1730 591 1733 584 1737 578 C1741 572 1745 565 1749 559 C1753 553 1759 548 1764 543 C1768 537 1772 530 1776 524 C1780 518 1784 512 1788 505 C1792 499 1797 493 1801 487 C1805 481 1808 474 1812 468 C1816 462 1821 456 1826 451 C1831 445 1836 440 1841 434 C1846 429 1850 423 1855 417 C1859 411 1864 406 1870 400 C1875 395 1881 391 1887 387 C1893 382 1899 378 1905 373 C1911 369 1917 365 1923 361 C1930 357 1936 354 1943 351 C1950 348 1957 346 1964 344 C1971 342 1979 341 1986 340 C1993 339 2001 338 2008 338 C2016 338 2023 339 2030 340 C2038 341 2045 342 2052 343 C2059 345 2067 346 2074 348 C2081 350 2088 354 2095 356 C2101 359 2109 361 2115 365 C2121 369 2126 374 2132 379 C2138 383 2142 390 2148 393 C2155 395 2163 393 2171 393 C2178 393 2185 394 2193 395 C2200 396 2207 400 2214 401 C2221 402 2232 402 2236 402")
+    }
+
+    .flw .shine {
+        fill: none;
+        stroke: rgba(255,255,255,.75);
+        stroke-width: 7;
+        stroke-linecap: round;
+        stroke-dasharray: 6 150;
+        opacity: 0
+    }
+
+    .flw .fd {
+        fill: #c4222f;
+        opacity: 0
+    }
+
+    .flw .heart {
+        opacity: 0;
+        transform-box: fill-box;
+        transform-origin: center
+    }
+
+    .flw .glow {
+        opacity: 0
+    }
+
+    .flw .lw {
+        transform: translateY(340px)
+    }
+
+    .flw .fills {
+        opacity: 1
+    }
+
+    .flw .run .p1 {
+        animation: flw-p1 12s cubic-bezier(.45,.05,.4,1) infinite
+    }
+
+    .flw .run .p2 {
+        animation: flw-p2 12s cubic-bezier(.45,.05,.4,1) infinite
+    }
+
+    .flw .run .h1 {
+        animation: flw-h1 12s cubic-bezier(.45,.05,.4,1) infinite
+    }
+
+    .flw .run .h2 {
+        animation: flw-h2 12s cubic-bezier(.45,.05,.4,1) infinite
+    }
+
+    .flw .run .lw {
+        animation: flw-lw 12s cubic-bezier(.4,.1,.3,1) infinite
+    }
+
+    .flw .run .fills {
+        animation: flw-fo 12s linear infinite
+    }
+
+    .flw .run .shine.s1 {
+        animation: flw-sh1 12s linear infinite
+    }
+
+    .flw .run .shine.s2 {
+        animation: flw-sh2 12s linear infinite
+    }
+
+    .flw .run .heart {
+        animation: flw-ht 12s ease-out infinite
+    }
+
+    .flw .run .glow {
+        animation: flw-gl 12s ease-out infinite
+    }
+
+    .flw .run .fd {
+        animation: flw-fd 12s ease-in infinite
+    }
+
+        .flw .run .fd.b {
+            animation-delay: .6s
+        }
+
+        .flw .run .fd.c {
+            animation-delay: 1.2s
+        }
+
+    @@keyframes flw-p1 {
+        0% {
+            stroke-dashoffset: 100
+        }
+
+        28%, 45% {
+            stroke-dashoffset: 0
+        }
+
+        84%, 100% {
+            stroke-dashoffset: -100
+        }
+    }
+
+    @@keyframes flw-h1 {
+        0% {
+            offset-distance: 0%;
+            opacity: 1
+        }
+
+        28% {
+            offset-distance: 100%;
+            opacity: 1
+        }
+
+        29%, 100% {
+            offset-distance: 100%;
+            opacity: 0
+        }
+    }
+
+    @@keyframes flw-p2 {
+        0%, 44% {
+            stroke-dashoffset: 100
+        }
+
+        86%, 100% {
+            stroke-dashoffset: 0
+        }
+    }
+
+    @@keyframes flw-h2 {
+        0%, 44% {
+            offset-distance: 0%;
+            opacity: 0
+        }
+
+        45% {
+            opacity: 1
+        }
+
+        86% {
+            offset-distance: 100%;
+            opacity: 1
+        }
+
+        87%, 100% {
+            offset-distance: 100%;
+            opacity: 0
+        }
+    }
+
+    @@keyframes flw-lw {
+        0%, 2% {
+            transform: translateY(340px)
+        }
+
+        30%, 44% {
+            transform: translateY(0)
+        }
+
+        86%, 95% {
+            transform: translateY(150px)
+        }
+
+        100% {
+            transform: translateY(150px)
+        }
+    }
+
+    @@keyframes flw-fo {
+        0%, 96% {
+            opacity: 1
+        }
+
+        100% {
+            opacity: 0
+        }
+    }
+
+    @@keyframes flw-sh1 {
+        0%, 3% {
+            opacity: 0;
+            stroke-dashoffset: 0
+        }
+
+        6% {
+            opacity: 1
+        }
+
+        28% {
+            opacity: 1;
+            stroke-dashoffset: -1700
+        }
+
+        30%, 100% {
+            opacity: 0;
+            stroke-dashoffset: -1800
+        }
+    }
+
+    @@keyframes flw-sh2 {
+        0%, 45% {
+            opacity: 0;
+            stroke-dashoffset: 0
+        }
+
+        48% {
+            opacity: 1
+        }
+
+        86% {
+            opacity: 1;
+            stroke-dashoffset: -1500
+        }
+
+        89%, 100% {
+            opacity: 0;
+            stroke-dashoffset: -1700
+        }
+    }
+
+    @@keyframes flw-fd {
+        0%, 5% {
+            opacity: 0;
+            transform: translateY(0)
+        }
+
+        6% {
+            opacity: 1
+        }
+
+        13% {
+            opacity: 1;
+            transform: translateY(240px)
+        }
+
+        14%, 100% {
+            opacity: 0;
+            transform: translateY(240px)
+        }
+    }
+
+    @@keyframes flw-ht {
+        0%, 86% {
+            opacity: 0;
+            transform: translateY(0) scale(.6)
+        }
+
+        91% {
+            opacity: 1;
+            transform: translateY(-30px) scale(1)
+        }
+
+        96%, 100% {
+            opacity: 0;
+            transform: translateY(-90px) scale(1.15)
+        }
+    }
+
+    @@keyframes flw-gl {
+        0%, 84% {
+            opacity: 0
+        }
+
+        92% {
+            opacity: 1
+        }
+
+        100% {
+            opacity: .5
+        }
+    }
+
+    .flw .ring {
+        fill: none;
+        stroke: var(--brand);
+        stroke-width: 3;
+        opacity: .14
+    }
+
+    .flw .ringa {
+        fill: none;
+        stroke: var(--brand);
+        stroke-width: 3;
+        transform-box: fill-box;
+        transform-origin: center;
+        opacity: 0;
+        animation: flw-rp 3.8s ease-out infinite
+    }
+
+        .flw .ringa.b {
+            animation-delay: 1.9s
+        }
+
+    @@keyframes flw-rp {
+        0% {
+            transform: scale(.6);
+            opacity: .3
+        }
+
+        100% {
+            transform: scale(1.5);
+            opacity: 0
+        }
+    }
+
+    .flw .wv {
+        animation: flw-wv 3s linear infinite
+    }
+
+    @@keyframes flw-wv {
+        to {
+            transform: translateX(-80px)
+        }
+    }
+</style>
+<div class="flw">
+    <div class="flw-pick">
+        <p class="flw-ask" id="flwAsk">Your blood type can help people with</p>
+        <div class="flw-chips" id="flwChips" role="group" aria-labelledby="flwAsk"></div>
+    </div>
+    <div class="flw-stage">
+        <svg class="flw-svg run" id="flwScene" viewBox="0 0 2688 790" role="img" aria-label="Blood flowing from a donor's arm, through a blood bag, to a patient's arm">
+            <defs>
+                <mask id="flwmTube" maskUnits="userSpaceOnUse" x="0" y="0" width="2688" height="790"><image href="@Url.Content("~/images/flow/tubemask.png")" width="2688" height="790" /></mask>
+                <mask id="flwmLiq" maskUnits="userSpaceOnUse" x="0" y="0" width="2688" height="790"><image href="@Url.Content("~/images/flow/liqmask.png")" width="2688" height="790" /></mask>
+                <mask id="flwpM1" maskUnits="userSpaceOnUse" x="0" y="0" width="2688" height="790"><rect width="2688" height="790" fill="#000" /><path class="pg p1" pathLength="100" d="M285 457 C289 458 299 461 306 463 C314 464 321 465 328 465 C336 465 343 464 350 463 C357 462 365 461 372 460 C379 459 387 459 394 457 C401 456 408 453 415 450 C421 447 428 443 434 440 C441 436 447 433 453 429 C460 425 466 421 472 417 C478 413 484 408 490 405 C497 401 503 397 510 394 C516 391 523 388 530 386 C537 384 545 383 552 381 C559 380 566 379 574 379 C581 378 589 379 596 379 C603 380 610 382 617 384 C624 386 631 389 638 391 C645 394 652 397 659 399 C666 402 672 405 679 407 C686 409 694 411 701 413 C708 414 715 416 722 418 C729 419 736 421 744 423 C751 424 758 424 766 425 C773 425 780 426 788 426 C795 425 802 425 810 423 C817 422 824 420 831 418 C838 415 845 413 852 411 C859 408 866 405 872 401 C878 398 883 392 890 388 C896 384 903 381 909 377 C915 373 920 368 926 363 C931 358 937 353 942 348 C947 343 951 337 956 331 C961 326 966 320 971 315 C976 309 980 303 984 297 C988 291 991 284 995 278 C999 272 1004 266 1008 260 C1013 254 1017 248 1021 242 C1025 236 1028 229 1032 223 C1035 216 1039 210 1043 204 C1047 198 1051 192 1055 186 C1060 180 1064 174 1068 168 C1072 162 1077 156 1082 150 C1086 144 1090 138 1095 133 C1100 127 1105 122 1110 116 C1115 111 1120 105 1125 100 C1130 95 1136 90 1141 85 C1147 80 1152 75 1158 71 C1164 66 1170 62 1176 58 C1182 55 1189 51 1196 48 C1202 45 1209 42 1216 40 C1223 38 1230 36 1238 35 C1245 34 1252 33 1260 33 C1267 33 1275 34 1282 36 C1289 37 1296 39 1303 43 C1309 46 1315 51 1320 56 C1325 61 1329 68 1333 74 C1336 81 1338 88 1340 95 C1342 102 1342 109 1343 117 C1344 124 1345 131 1345 139 C1345 146 1345 153 1345 161 C1345 168 1345 176 1345 183 C1345 190 1345 201 1345 205" /></mask>
+                <mask id="flwpM2" maskUnits="userSpaceOnUse" x="0" y="0" width="2688" height="790"><rect width="2688" height="790" fill="#000" /><path class="pg p2" pathLength="100" d="M1344 614 C1344 618 1344 629 1344 636 C1344 644 1343 651 1344 658 C1345 666 1348 673 1351 680 C1353 687 1356 694 1359 700 C1363 706 1367 712 1372 718 C1377 723 1383 729 1389 733 C1395 737 1401 741 1408 745 C1414 748 1421 750 1428 752 C1435 754 1443 756 1450 757 C1457 758 1465 759 1472 759 C1480 759 1487 758 1494 757 C1502 756 1509 755 1516 754 C1524 752 1531 750 1538 748 C1545 746 1552 743 1559 740 C1565 737 1572 734 1579 730 C1585 727 1591 723 1598 719 C1604 715 1610 711 1616 707 C1622 702 1628 698 1634 693 C1639 688 1645 684 1651 679 C1656 674 1661 668 1667 663 C1672 658 1677 652 1682 647 C1686 641 1691 635 1696 630 C1700 624 1705 618 1710 613 C1715 607 1721 603 1725 597 C1730 591 1733 584 1737 578 C1741 572 1745 565 1749 559 C1753 553 1759 548 1764 543 C1768 537 1772 530 1776 524 C1780 518 1784 512 1788 505 C1792 499 1797 493 1801 487 C1805 481 1808 474 1812 468 C1816 462 1821 456 1826 451 C1831 445 1836 440 1841 434 C1846 429 1850 423 1855 417 C1859 411 1864 406 1870 400 C1875 395 1881 391 1887 387 C1893 382 1899 378 1905 373 C1911 369 1917 365 1923 361 C1930 357 1936 354 1943 351 C1950 348 1957 346 1964 344 C1971 342 1979 341 1986 340 C1993 339 2001 338 2008 338 C2016 338 2023 339 2030 340 C2038 341 2045 342 2052 343 C2059 345 2067 346 2074 348 C2081 350 2088 354 2095 356 C2101 359 2109 361 2115 365 C2121 369 2126 374 2132 379 C2138 383 2142 390 2148 393 C2155 395 2163 393 2171 393 C2178 393 2185 394 2193 395 C2200 396 2207 400 2214 401 C2221 402 2232 402 2236 402" /></mask>
+                <mask id="flwpML" maskUnits="userSpaceOnUse" x="0" y="0" width="2688" height="790"><rect width="2688" height="790" fill="#000" /><g class="lw"><g class="wv" fill="#fff"><path d="M940 283 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 q20.0 -7 40.0 0 t40.0 0 V900 H940z" /></g></g></mask>
+                <linearGradient id="flwemptyBag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3f8" /><stop offset="1" stop-color="#d5dde6" /></linearGradient>
+                <radialGradient id="flwglw"><stop offset="0" stop-color="#be1a2e" stop-opacity=".4" /><stop offset="1" stop-color="#be1a2e" stop-opacity="0" /></radialGradient>
+            </defs>
+            <g>
+                <circle class="ring" cx="1345" cy="450" r="250" /><circle class="ring" cx="1345" cy="450" r="340" />
+                <circle class="ringa" cx="1345" cy="450" r="220" /><circle class="ringa b" cx="1345" cy="450" r="220" />
+            </g>
+            <circle class="glow" cx="2236" cy="402" r="150" fill="url(#flwglw)" />
+
+            <!-- your illustration, untouched -->
+            <image href="@Url.Content("~/images/flow/base.webp")" width="2688" height="790" />
+
+            <!-- empty state: tubes and bag drained -->
+            <g mask="url(#flwmTube)"><image class="empty-tube" href="@Url.Content("~/images/flow/base.webp")" width="2688" height="790" /></g>
+            <g mask="url(#flwmLiq)"><rect x="1100" y="150" width="500" height="520" fill="url(#flwemptyBag)" /></g>
+
+            <!-- blood flowing in (reveals your original pixels) -->
+            <g class="fills">
+                <g mask="url(#flwpM1)"><g mask="url(#flwmTube)"><image href="@Url.Content("~/images/flow/base.webp")" width="2688" height="790" /></g></g>
+                <g mask="url(#flwpML)"><g mask="url(#flwmLiq)"><image href="@Url.Content("~/images/flow/base.webp")" width="2688" height="790" /></g></g>
+                <g mask="url(#flwpM2)"><g mask="url(#flwmTube)"><image href="@Url.Content("~/images/flow/base.webp")" width="2688" height="790" /></g></g>
+            </g>
+            <g mask="url(#flwmTube)"><path class="shine s1" d="M285 457 C289 458 299 461 306 463 C314 464 321 465 328 465 C336 465 343 464 350 463 C357 462 365 461 372 460 C379 459 387 459 394 457 C401 456 408 453 415 450 C421 447 428 443 434 440 C441 436 447 433 453 429 C460 425 466 421 472 417 C478 413 484 408 490 405 C497 401 503 397 510 394 C516 391 523 388 530 386 C537 384 545 383 552 381 C559 380 566 379 574 379 C581 378 589 379 596 379 C603 380 610 382 617 384 C624 386 631 389 638 391 C645 394 652 397 659 399 C666 402 672 405 679 407 C686 409 694 411 701 413 C708 414 715 416 722 418 C729 419 736 421 744 423 C751 424 758 424 766 425 C773 425 780 426 788 426 C795 425 802 425 810 423 C817 422 824 420 831 418 C838 415 845 413 852 411 C859 408 866 405 872 401 C878 398 883 392 890 388 C896 384 903 381 909 377 C915 373 920 368 926 363 C931 358 937 353 942 348 C947 343 951 337 956 331 C961 326 966 320 971 315 C976 309 980 303 984 297 C988 291 991 284 995 278 C999 272 1004 266 1008 260 C1013 254 1017 248 1021 242 C1025 236 1028 229 1032 223 C1035 216 1039 210 1043 204 C1047 198 1051 192 1055 186 C1060 180 1064 174 1068 168 C1072 162 1077 156 1082 150 C1086 144 1090 138 1095 133 C1100 127 1105 122 1110 116 C1115 111 1120 105 1125 100 C1130 95 1136 90 1141 85 C1147 80 1152 75 1158 71 C1164 66 1170 62 1176 58 C1182 55 1189 51 1196 48 C1202 45 1209 42 1216 40 C1223 38 1230 36 1238 35 C1245 34 1252 33 1260 33 C1267 33 1275 34 1282 36 C1289 37 1296 39 1303 43 C1309 46 1315 51 1320 56 C1325 61 1329 68 1333 74 C1336 81 1338 88 1340 95 C1342 102 1342 109 1343 117 C1344 124 1345 131 1345 139 C1345 146 1345 153 1345 161 C1345 168 1345 176 1345 183 C1345 190 1345 201 1345 205" /><path class="shine s2" d="M1344 614 C1344 618 1344 629 1344 636 C1344 644 1343 651 1344 658 C1345 666 1348 673 1351 680 C1353 687 1356 694 1359 700 C1363 706 1367 712 1372 718 C1377 723 1383 729 1389 733 C1395 737 1401 741 1408 745 C1414 748 1421 750 1428 752 C1435 754 1443 756 1450 757 C1457 758 1465 759 1472 759 C1480 759 1487 758 1494 757 C1502 756 1509 755 1516 754 C1524 752 1531 750 1538 748 C1545 746 1552 743 1559 740 C1565 737 1572 734 1579 730 C1585 727 1591 723 1598 719 C1604 715 1610 711 1616 707 C1622 702 1628 698 1634 693 C1639 688 1645 684 1651 679 C1656 674 1661 668 1667 663 C1672 658 1677 652 1682 647 C1686 641 1691 635 1696 630 C1700 624 1705 618 1710 613 C1715 607 1721 603 1725 597 C1730 591 1733 584 1737 578 C1741 572 1745 565 1749 559 C1753 553 1759 548 1764 543 C1768 537 1772 530 1776 524 C1780 518 1784 512 1788 505 C1792 499 1797 493 1801 487 C1805 481 1808 474 1812 468 C1816 462 1821 456 1826 451 C1831 445 1836 440 1841 434 C1846 429 1850 423 1855 417 C1859 411 1864 406 1870 400 C1875 395 1881 391 1887 387 C1893 382 1899 378 1905 373 C1911 369 1917 365 1923 361 C1930 357 1936 354 1943 351 C1950 348 1957 346 1964 344 C1971 342 1979 341 1986 340 C1993 339 2001 338 2008 338 C2016 338 2023 339 2030 340 C2038 341 2045 342 2052 343 C2059 345 2067 346 2074 348 C2081 350 2088 354 2095 356 C2101 359 2109 361 2115 365 C2121 369 2126 374 2132 379 C2138 383 2142 390 2148 393 C2155 395 2163 393 2171 393 C2178 393 2185 394 2193 395 C2200 396 2207 400 2214 401 C2221 402 2232 402 2236 402" /></g>
+            <circle class="head h1" r="15" />
+            <circle class="head h2" r="15" />
+            <g mask="url(#flwmLiq)"><g><circle class="fd" cx="1345" cy="240" r="11" /><circle class="fd b" cx="1345" cy="240" r="8" /><circle class="fd c" cx="1345" cy="240" r="10" /></g></g>
+            <!-- our logo on the bag label -->
+            <g>
+                <rect x="1282" y="380" width="124" height="120" rx="16" fill="#fff" fill-opacity=".97" stroke="#e9d9dc" stroke-width="2" />
+                <image href="@Url.Content("~/images/flow/logo.webp")" x="1289" y="390" width="110" height="87" />
+            </g>
+
+            <g class="heart" transform="translate(2236 345)"><path d="M0 26 C -46 -8 -22 -46 0 -22 C 22 -46 46 -8 0 26z" fill="#be1a2e" /></g>
+        </svg>
+    </div>
+    <div class="flw-cap" aria-live="polite">
+        <div><strong>You <span class="flw-role">(Donor)</span></strong><div class="flw-who" id="flwDonorG"><small>Pick your blood type</small></div></div>
+        <div><strong>A neighbour waiting</strong><div class="flw-who" id="flwWho"><small>Pick your blood type to see who you can help</small></div></div>
+    </div>
+</div>
+<script>
+    (function () {
+        var give = {
+            'A+': ['A+', 'AB+'], 'A-': ['A+', 'A-', 'AB+', 'AB-'], 'B+': ['B+', 'AB+'], 'B-': ['B+', 'B-', 'AB+', 'AB-'],
+            'AB+': ['AB+'], 'AB-': ['AB+', 'AB-'], 'O+': ['A+', 'B+', 'AB+', 'O+'], 'O-': ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
+        };
+        var scene = document.getElementById('flwScene'), donorG = document.getElementById('flwDonorG'), who = document.getElementById('flwWho'),
+            chips = document.getElementById('flwChips'), note = document.getElementById('hbNoteS');
+        function minus(t) { return t.replace(/-/g, '\u2212'); }
+        function set(group) {
+            var list = give[group];
+            [].forEach.call(chips.children, function (c) { c.setAttribute('aria-pressed', c.getAttribute('data-g') === group); });
+            donorG.innerHTML = ''; var dp = document.createElement('span'); dp.textContent = minus(group); donorG.appendChild(dp);
+            var items = list.length === 8 ? ['Any blood group'] : list;
+            who.innerHTML = '';
+            items.forEach(function (t) { var s = document.createElement('span'); s.textContent = minus(t); who.appendChild(s); });
+            if (note) note.textContent = minus(group) + (list.length === 8 ? ' is the universal donor: you can give to every blood type.'
+                : ' can give to ' + list.length + ' blood type' + (list.length > 1 ? 's' : '') + ': ' + minus(list.join(', ')) + '.');
+            scene.classList.remove('run'); void scene.getBoundingClientRect(); scene.classList.add('run');
+        }
+        Object.keys(give).forEach(function (t) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'flw-chip'; b.textContent = minus(t); b.setAttribute('data-g', t); b.setAttribute('aria-pressed', 'false');
+            b.onclick = function () { set(t); };
+            chips.appendChild(b);
+        });
+        window.BloodFlow = { set: set };
+    })();
+</script>

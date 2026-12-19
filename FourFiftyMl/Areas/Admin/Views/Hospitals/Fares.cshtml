@@ -1,0 +1,32 @@
+﻿@model List<HospitalFare>
+@{
+    ViewData["Title"] = "Fares: " + ViewBag.Name;
+}
+<p class="text-muted">Enter the one-way fare. Donors are shown double (round trip). Saving the same transport again updates it.</p>
+<form asp-action="SaveFare" method="post" class="panel d-flex gap-2 flex-wrap">
+    <input type="hidden" name="id" value="@ViewBag.HospitalId" />
+    <select name="transport" class="form-select w-auto">
+        @foreach (var t in Enum.GetValues<TransportType>())
+        {
+            <option value="@t">@t</option>
+        }
+    </select>
+    <input name="oneWay" type="number" min="1" max="5000" class="form-control w-auto" placeholder="One-way Tk" required />
+    <button class="btn btn-primary">Save fare</button>
+    <a class="btn btn-light" asp-action="Index">Back</a>
+</form>
+<div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Transport</th><th>One way</th><th>Round trip</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var f in Model)
+            {
+                <tr>
+                    <td>@f.Transport</td>
+                    <td>@f.OneWay Tk</td>
+                    <td>@(f.OneWay * 2) Tk</td>
+                    <td><form asp-action="DeleteFare" method="post"><input type="hidden" name="fareId" value="@f.Id" /><button class="btn btn-sm btn-light text-danger">Delete</button></form></td>
+                </tr>
+            }
+        </tbody>
+    </table></div>

@@ -1,0 +1,144 @@
+@model AdminDashboardViewModel
+@{ ViewData["Title"] = "Dashboard"; }
+
+@if (Model.CriticalOpen > 0)
+{
+    var c = Model.Open.First(r => r.Urgency == Urgency.Critical);
+    <div class="alert-strip">
+        <span class="pulse-dot"></span>
+        <div><b>@Model.CriticalOpen critical request@(Model.CriticalOpen > 1 ? "s" : "") open</b>
+            <div class="small">@c.BloodGroup.Label() for @c.PatientName · needed @BdTime.Until(c.NeededBy) · @c.AcceptedCount of @c.Units bags confirmed</div></div>
+        <a class="btn btn-sm" asp-controller="Requests" asp-action="Details" asp-route-id="@c.Id">Open</a>
+    </div>
+}
+
+<div class="kpis">
+    <div class="stat accent"><div class="v">@Model.OpenRequests</div><div class="l">Open requests</div><div class="s">@Model.CriticalOpen critical</div></div>
+    <div class="stat"><div class="v">@Model.Donors</div><div class="l">Active donors</div><div class="s">+@Model.NewDonors30 in 30 days</div></div>
+    <div class="stat"><div class="v">@Model.EligibleNow</div><div class="l">Can give today</div><div class="s">@(Model.Donors == 0 ? 0 : Model.EligibleNow * 100 / Model.Donors)% of donors</div></div>
+    <div class="stat"><div class="v">@Model.Fulfilled30</div><div class="l">Fulfilled (30 days)</div><div class="s">@Model.Bags30 bags · @(Model.Bags30 * 450) ml</div></div>
+    <div class="stat"><div class="v">@(Model.ResponseRate is double rr ? Math.Round(rr) + "%" : "–")</div><div class="l">Donors who reply</div><div class="s">@(Model.MedianMinutesToFirstAccept is double m ? "median " + Math.Round(m) + " min to first yes" : "no accepts yet")</div></div>
+    <div class="stat"><div class="v">@Model.SmsToday</div><div class="l">SMS today</div><div class="s">@(Model.SmsFailedToday > 0 ? Model.SmsFailedToday + " failed" : "none failed")</div></div>
+</div>
+
+@if (Model.Unverified > 0)
+{
+    <div class="panel d-flex align-items-center gap-3 flex-wrap" style="background:var(--warn-soft);border-color:transparent">
+        <i class="bi bi-patch-question fs-4" style="color:var(--warn)"></i>
+        <div><b>@Model.Unverified donor@(Model.Unverified > 1 ? "s" : "") not yet verified.</b> <span class="text-muted">Call new donors to confirm their number and details.</span></div>
+        <a class="btn btn-sm btn-light ms-auto" asp-controller="Donors" asp-action="Index" asp-route-filter="unverified">Review</a>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="panel h-100">
+            <div class="panel-h"><h2>Requests, last 14 days</h2></div>
+            <div class="chart-box"><canvas id="reqChart" aria-label="Requests posted and fulfilled per day"></canvas></div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="panel h-100">
+            <div class="panel-h"><h2>Donor replies (30 days)</h2></div>
+            <div class="chart-box sm"><canvas id="replyChart" aria-label="Accepted, declined and no reply"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-h"><h2>Open requests</h2>
+        <form asp-action="RunEscalation" method="post"><button class="btn btn-sm btn-light" title="Alert more donors for requests that have had no reply for 30 minutes"><i class="bi bi-arrow-repeat"></i> Run escalation now</button></form></div>
+    @if (Model.Open.Count == 0) { <div class="empty-state">No open requests.</div> }
+    else
+    {
+        <div class="table-wrap border-0">
+            <table class="table">
+                <thead><tr><th>Patient</th><th>Group</th><th>Urgency</th><th>Hospital</th><th>Needed</th><th>Confirmed</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Open)
+                {
+                    <tr>
+                        <td><b>@r.PatientName</b><div class="small text-muted">@r.Reason · @r.Area?.Name</div></td>
+                        <td><span class="gbadge sm">@r.BloodGroup.Label()</span></td>
+                        <td>@Ui.UrgencyPill(r.Urgency)</td>
+                        <td>@r.HospitalName</td>
+                        <td>@BdTime.Until(r.NeededBy)</td>
+                        <td>@Ui.Bags(r.Units, r.AcceptedCount) <span class="small text-muted">@r.Alerts.Count alerted</span></td>
+                        <td class="text-end"><a class="btn btn-sm btn-primary" asp-controller="Requests" asp-action="Details" asp-route-id="@r.Id">Manage</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="panel h-100">
+            <div class="panel-h"><h2>Blood group stock</h2><span class="small text-muted">can give today / registered</span></div>
+            <partial name="~/Views/Shared/_GroupStock.cshtml" model="Model.Stock" />
+            <div class="eyebrow mt-4 mb-2">By block</div>
+            @{ var maxD = Math.Max(1, Model.ByArea.Max(a => a.Donors)); }
+            @foreach (var a in Model.ByArea.OrderByDescending(x => x.Donors))
+            {
+                <div class="bar-row"><span>@a.Area</span><span class="track"><i style="width:@(a.Donors * 100 / maxD)%"></i><b style="width:@(a.Eligible * 100 / maxD)%"></b></span><span class="tnum text-end">@a.Eligible / @a.Donors</span></div>
+            }
+        </div>
+    </div>
+    <div class="col-lg-6 d-grid gap-4 align-content-start">
+        <div class="panel">
+            <div class="panel-h"><h2>Live activity</h2><a asp-controller="Logs" asp-action="Index">All</a></div>
+            <ul class="feed" id="liveFeed">
+                @foreach (var a in Model.Activity)
+                {
+                    <li><span class="dot @Ui.KindClass(a.Kind)"></span><span>@a.Message</span><time>@BdTime.Ago(a.At)</time></li>
+                }
+            </ul>
+        </div>
+        <div class="panel">
+            <div class="panel-h"><h2>Most generous donors</h2></div>
+            @if (Model.TopDonors.Count == 0) { <p class="text-muted mb-0">No donations yet.</p> }
+            <ul class="mini-list">
+                @foreach (var (d, n) in Model.TopDonors)
+                {
+                    <li><span class="gbadge sm">@d.BloodGroup.Label()</span><span class="grow"><b><a asp-controller="Donors" asp-action="Details" asp-route-id="@d.Id" class="text-body">@d.FullName</a></b><span class="text-muted">@d.Area?.Name</span></span><span class="tnum">@n donations</span></li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.js"></script>
+    <script>
+    (function () {
+        const css = getComputedStyle(document.documentElement);
+        const brand = css.getPropertyValue("--brand").trim(), ok = css.getPropertyValue("--ok").trim(), line = css.getPropertyValue("--line").trim(), muted = css.getPropertyValue("--muted").trim(), info = css.getPropertyValue("--info").trim();
+        Chart.defaults.font.family = "'Hind Siliguri', system-ui, sans-serif";
+        Chart.defaults.color = muted;
+        new Chart(document.getElementById("reqChart"), {
+            type: "bar",
+            data: { labels: @Json.Serialize(Model.DayLabels), datasets: [
+                { label: "Posted", data: @Json.Serialize(Model.PostedPerDay), backgroundColor: brand, borderRadius: 4 },
+                { label: "Fulfilled", data: @Json.Serialize(Model.FulfilledPerDay), backgroundColor: ok, borderRadius: 4 }] },
+            options: { maintainAspectRatio: false, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: line } } }, plugins: { legend: { position: "bottom" } } }
+        });
+        new Chart(document.getElementById("replyChart"), {
+            type: "doughnut",
+            data: { labels: ["Accepted", "Declined", "No reply yet"], datasets: [{ data: [@Model.Accepted, @Model.Declined, @Model.NoReply], backgroundColor: [ok, line, info], borderWidth: 0 }] },
+            options: { maintainAspectRatio: false, cutout: "65%", plugins: { legend: { position: "bottom" } } }
+        });
+        // live feed
+        document.addEventListener("ff:activity", e => {
+            const a = e.detail, li = document.createElement("li");
+            const cls = { request: "bg-danger", ok: "bg-success", warn: "bg-warning" }[a.kind] || "bg-secondary";
+            li.innerHTML = `<span class="dot ${cls}"></span><span></span><time>just now</time>`;
+            li.children[1].textContent = a.message;
+            document.getElementById("liveFeed").prepend(li);
+            ffToast(a.message);
+        });
+        document.addEventListener("ff:request", () => setTimeout(() => location.reload(), 4000));
+    })();
+    </script>
+}

@@ -1,0 +1,31 @@
+@model AdminDonorEditViewModel
+@{ ViewData["Title"] = "Edit donor"; }
+<form asp-action="Edit" method="post" class="panel d-grid gap-3" style="max-width:860px">
+    <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+    <input type="hidden" asp-for="Id" />
+    <div class="row g-3">
+        <div class="col-sm-6"><label asp-for="FullName" class="form-label"></label><input asp-for="FullName" class="form-control" /><span asp-validation-for="FullName"></span></div>
+        <div class="col-sm-6"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" inputmode="numeric" /><span asp-validation-for="Phone"></span></div>
+    </div>
+    <div class="row g-3">
+        <div class="col-sm-4"><label asp-for="BloodGroup" class="form-label"></label><select asp-for="BloodGroup" asp-items="Html.GetEnumSelectList<BloodGroup>()" class="form-select"></select></div>
+        <div class="col-sm-4"><label asp-for="Gender" class="form-label"></label><select asp-for="Gender" asp-items="Html.GetEnumSelectList<Gender>()" class="form-select"></select></div>
+        <div class="col-sm-4"><label asp-for="AreaId" class="form-label"></label><select asp-for="AreaId" asp-items="Model.Areas" class="form-select"></select></div>
+    </div>
+    <div class="row g-3">
+        <div class="col-sm-4"><label asp-for="DateOfBirth" class="form-label"></label><input asp-for="DateOfBirth" class="form-control" /></div>
+        <div class="col-sm-4"><label asp-for="WeightKg" class="form-label"></label><input asp-for="WeightKg" class="form-control" /><span asp-validation-for="WeightKg"></span></div>
+        <div class="col-sm-4"><label asp-for="LastDonationDate" class="form-label"></label><input asp-for="LastDonationDate" class="form-control" /></div>
+    </div>
+    <div class="row g-3">
+        <div class="col-sm-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /></div>
+        <div class="col-sm-6"><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" /></div>
+    </div>
+    <div class="d-flex gap-4 flex-wrap">
+        <div class="form-check"><input asp-for="HealthDeclaration" class="form-check-input" /><label asp-for="HealthDeclaration" class="form-check-label">Health declaration</label></div>
+        <div class="form-check"><input asp-for="IsAvailable" class="form-check-input" /><label asp-for="IsAvailable" class="form-check-label"></label></div>
+        <div class="form-check"><input asp-for="IsVerified" class="form-check-input" /><label asp-for="IsVerified" class="form-check-label"></label></div>
+    </div>
+    <div class="d-flex gap-2 justify-content-end border-top pt-3"><a class="btn btn-light" asp-action="Details" asp-route-id="@Model.Id">Cancel</a><button class="btn btn-primary">Save donor</button></div>
+</form>
+@section Scripts { <partial name="~/Views/Shared/_ValidationScriptsPartial.cshtml" /> }

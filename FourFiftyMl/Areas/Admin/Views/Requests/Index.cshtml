@@ -1,0 +1,35 @@
+@model AdminRequestListViewModel
+@{ ViewData["Title"] = "Requests"; }
+<div class="d-flex gap-2 flex-wrap align-items-center">
+    <a class="btn btn-sm @(Model.Status == null ? "btn-dark" : "btn-light")" asp-route-group="@Model.Group" asp-route-q="@Model.Q">All</a>
+    @foreach (var s in Enum.GetValues<RequestStatus>())
+    {
+        <a class="btn btn-sm @(Model.Status == s ? "btn-dark" : "btn-light")" asp-route-status="@s" asp-route-group="@Model.Group" asp-route-q="@Model.Q">@s <span class="tnum text-muted">@(Model.Counts.GetValueOrDefault(s))</span></a>
+    }
+    <form method="get" class="ms-auto d-flex gap-2">
+        <input type="hidden" name="status" value="@Model.Status" />
+        <select class="form-select form-select-sm" name="group" onchange="this.form.submit()" aria-label="Blood group"><option value="">Any group</option>@foreach (var g in BloodGroups.All) { <option value="@g" selected="@(Model.Group == g)">@g.Label()</option> }</select>
+        <input class="form-control form-control-sm" name="q" value="@Model.Q" placeholder="Patient, phone, code" aria-label="Search" />
+    </form>
+</div>
+<div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Code</th><th>Patient</th><th>Group</th><th>Status</th><th>Hospital</th><th>Needed by</th><th>Confirmed</th><th></th></tr></thead>
+        <tbody>
+        @if (Model.Items.Count == 0) { <tr><td colspan="8" class="empty-state">No requests match.</td></tr> }
+        @foreach (var r in Model.Items)
+        {
+            <tr>
+                <td><span class="code-chip">@r.TrackingCode</span></td>
+                <td><b>@r.PatientName</b><div class="small text-muted">@r.ContactName · @r.ContactPhone</div></td>
+                <td><span class="gbadge sm">@r.BloodGroup.Label()</span></td>
+                <td>@if (r.Status == RequestStatus.Open) { @Ui.UrgencyPill(r.Urgency) } else { @Ui.StatusPill(r.Status) }</td>
+                <td>@r.HospitalName</td>
+                <td>@BdTime.Format(r.NeededBy, "d MMM, h:mm tt")</td>
+                <td class="tnum">@r.AcceptedCount / @r.Units <span class="text-muted small">(@r.Alerts.Count)</span></td>
+                <td class="text-end"><a class="btn btn-sm btn-light" asp-action="Details" asp-route-id="@r.Id">Open</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

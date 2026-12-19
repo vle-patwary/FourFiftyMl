@@ -1,0 +1,215 @@
+@model RequestCreateViewModel
+@using Microsoft.EntityFrameworkCore
+@inject FourFiftyMl.Data.ApplicationDbContext Db
+@{
+    ViewData["Title"] = T["Request blood"];
+}
+<div class="container">
+    <div class="page-head"><h1>@T["Request blood"] @if (!T.IsBn) {
+        <span class="bn">রক্তের অনুরোধ</span>
+    }
+</h1><p>@T["Every compatible donor nearby who can give today gets an SMS straight away. You'll get a tracking link and an SMS with each donor who accepts."]</p></div>
+<div class="row g-4 mt-1">
+    <div class="col-lg-7">
+        <form asp-action="Create" method="post" class="panel d-grid gap-3" id="reqForm">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+            <div class="small text-muted"><i class="bi bi-info-circle"></i> @T["Please type names, hospital and notes in English."]</div>
+            <div>
+                <span class="form-label d-block">@T["Blood group needed"]</span>
+                <div class="gpick">
+                    @foreach (var g in BloodGroups.All)
+                    {
+                        <label><input type="radio" asp-for="BloodGroup" value="@g" /><span>@g.Label()</span></label>
+                    }
+                </div>
+                <span asp-validation-for="BloodGroup" class="field-validation-error"></span>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="PatientName" class="form-label">@T["Patient name"]</label><input asp-for="PatientName" class="form-control" placeholder="@T["e.g. Ayesha Siddika"]" /><span asp-validation-for="PatientName"></span></div>
+                <div class="col-6 col-sm-3"><label asp-for="PatientAge" class="form-label">@T["Patient age"]</label><input asp-for="PatientAge" class="form-control" type="number" min="0" max="120" /></div>
+                <div class="col-6 col-sm-3"><label asp-for="Units" class="form-label">@T["Bags needed"]</label><input asp-for="Units" class="form-control" type="number" min="1" max="6" /><span asp-validation-for="Units"></span></div>
+            </div>
+            <div>
+                <span class="form-label d-block">@T["How urgent is it?"]</span>
+                <div class="seg">
+                    <label class="s-critical"><input type="radio" asp-for="Urgency" value="@Urgency.Critical" /><span>@T["Critical"]</span></label>
+                    <label class="s-urgent"><input type="radio" asp-for="Urgency" value="@Urgency.Urgent" /><span>@T["Urgent"]</span></label>
+                    <label class="s-planned"><input type="radio" asp-for="Urgency" value="@Urgency.Planned" /><span>@T["Planned"]</span></label>
+                </div>
+                <div class="form-text">@T["Critical alerts every matching donor. Urgent alerts the nearest 10, Planned the nearest 6."]</div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label asp-for="HospitalId" class="form-label">@T["Hospital"]</label>
+                    <select asp-for="HospitalId" asp-items="Model.Hospitals" class="form-select" id="hospitalSel"><option value="">@T["Other (type below)"]</option></select>
+                    <span asp-validation-for="HospitalId"></span>
+                </div>
+                <div class="col-sm-6" id="hospitalOtherWrap">
+                    <label asp-for="HospitalOther" class="form-label">@T["Other hospital / clinic"]</label>
+                    <input asp-for="HospitalOther" class="form-control" placeholder="@T["Clinic name and area"]" /><span asp-validation-for="HospitalOther"></span>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="AreaId" class="form-label">@T["Patient's block in Ward 48"]</label><select asp-for="AreaId" asp-items="Model.Areas" class="form-select"><option value="">@T["Choose block"]</option></select><span asp-validation-for="AreaId"></span></div>
+                <div class="col-sm-6"><label asp-for="NeededBy" class="form-label">@T["Needed by"]</label><input asp-for="NeededBy" class="form-control" type="datetime-local" /><span asp-validation-for="NeededBy"></span></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="Reason" class="form-label">@T["Reason"]</label><select asp-for="Reason" class="form-select" asp-items="@(RequestCreateViewModel.Reasons.Select(x => new SelectListItem(T[x], x)))"></select></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="ContactName" class="form-label">@T["Contact person"]</label><input asp-for="ContactName" class="form-control" placeholder="@T["Name of attendant"]" /><span asp-validation-for="ContactName"></span></div>
+                <div class="col-sm-6"><label asp-for="ContactPhone" class="form-label">@T["Contact phone"]</label><input asp-for="ContactPhone" class="form-control" placeholder="01XXXXXXXXX" inputmode="numeric" /><span asp-validation-for="ContactPhone"></span></div>
+            </div>
+            <div id="travelBox">
+                <style>
+                                        .tc-o {
+                                            display: flex;
+                                            align-items: center;
+                                            gap: 12px;
+                                            border: 1px solid #e5dcdd;
+                                            border-radius: 10px;
+                                            padding: 8px 12px;
+                                            background: #fff;
+                                            cursor: pointer;
+                                            margin: 0 0 8px
+                                        }
+
+                                            .tc-o:has(input:checked) {
+                                                border-color: #be1a2e;
+                                                background: #fdecee
+                                            }
+
+                                            .tc-o:has(input:disabled) {
+                                                opacity: .5
+                                            }
+
+                                        .tc-i {
+                                            width: 40px;
+                                            height: 40px;
+                                            border-radius: 50%;
+                                            background: #fbe3e6;
+                                            color: #be1a2e;
+                                            display: grid;
+                                            place-items: center;
+                                            font-size: 20px;
+                                            flex: none
+                                        }
+
+                                        .tc-t {
+                                            flex: 1;
+                                            line-height: 1.35
+                                        }
+                </style>
+                <span class="form-label d-block">@T["Help the donor travel (optional)"]</span>
+                <div class="form-text mb-2">@T["Tick only what you can afford. Donors will see just these options. The fare is for going and coming back, paid to the donor by the family after the donation, at the hospital."]</div>
+                <div id="fareCards"></div>
+                <label class="tc-o" id="noPay">
+                    <span class="tc-i"><i class="bi bi-heart"></i></span>
+                    <span class="tc-t"><b>@T["We can't pay the fare"]</b><span class="d-block small text-muted">@T["That's okay. Donors will still be alerted and can choose to come."]</span></span>
+                    <input type="checkbox" id="cantPay" />
+                </label>
+                <label class="tc-o">
+                    <span class="tc-i"><i class="bi bi-geo-alt-fill"></i></span>
+                    <span class="tc-t"><b>@T["We can arrange pickup and drop"]</b><span class="d-block small text-muted">@T["We will send someone to bring the donor."]</span></span>
+                    <input asp-for="OffersPickup" type="checkbox" />
+                </label>
+                <div class="small text-muted" id="fareTotal"></div>
+            </div>
+            <div><label asp-for="Note" class="form-label">@T["Note for donors"]</label><textarea asp-for="Note" class="form-control" rows="2" placeholder="@T["Ward / bed number, which gate to come to"]"></textarea><span asp-validation-for="Note"></span></div>
+            <div class="d-flex justify-content-end border-top pt-3">
+                <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-send-fill"></i> @T["Post request and alert donors"]</button>
+            </div>
+        </form>
+    </div>
+    <div class="col-lg-5">
+        <aside class="sticky-side d-grid gap-3">
+            <div class="panel">
+                <div class="eyebrow">@T["Live match preview"]</div>
+                <div class="d-flex align-items-end gap-2 my-2"><span class="bignum" id="pvCount">–</span><span class="text-muted pb-1">@T["donors can give today"]</span></div>
+                <div class="small text-muted mb-2" id="pvText">@T["Choose a blood group to see who matches."]</div>
+                <div class="compat" id="pvCompat">@foreach (var g in BloodGroups.All) {
+                    <span data-g="@g.Label()">@g.Label()</span>
+                }
+            </div>
+        </div>
+        <div class="panel">
+            <div class="panel-h mb-2"><h3 class="h6 m-0">@T["First to be alerted"]</h3><span class="small text-muted" id="pvWill"></span></div>
+            <ul class="mini-list" id="pvList"><li class="text-muted">@T["Nobody yet."]</li></ul>
+        </div>
+    </aside>
+</div>
+</div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const form = document.getElementById("reqForm");
+            const hs = document.getElementById("hospitalSel"), other = document.getElementById("hospitalOtherWrap");
+            const syncHospital = () => other.hidden = hs.value !== "";
+            hs.addEventListener("change", syncHospital); syncHospital();
+            const tx = @Json.Serialize(new Dictionary<string, object>
+                        {
+                            ["bn"] = T.IsBn,
+                            ["recv"] = T["This patient can receive from {0}."],
+                            ["few"] = T["Very few donors: consider marking it Critical."],
+                            ["sms"] = T["{0} will get an SMS"],
+                            ["none"] = T["No eligible donors in the ward for this group. The coordinator will contact outside blood banks."],
+                            ["going"] = T["{0} going + {0} back"],
+                            ["tk"] = T["{0} Tk"],
+                            ["max"] = T["Each donor can choose up to {0} Tk. For {1} bag(s), the most you would pay is {2} Tk."],
+                            ["nofares"] = T["The admin has not set fares for this hospital yet."],
+                            ["names"] = new Dictionary<string, string> { ["Rickshaw"] = T["Rickshaw"], ["Bike"] = T["Bike"], ["Bus"] = T["Bus"], ["CNG"] = T["CNG"], ["Car"] = T["Car"] }
+                        });
+            const dg = v => tx.bn ? String(v).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]) : v;
+            const fm = (t, ...a) => t.replace(/\{(\d)\}/g, (m, i) => a[+i]);
+            const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+            const fares = @Json.Serialize((await Db.HospitalFares.ToListAsync()).GroupBy(f => f.HospitalId?.ToString() ?? "").ToDictionary(g => g.Key, g => g.OrderBy(f => f.OneWay).Select(f => new { t = f.Transport.ToString(), v = (int)f.Transport, one = f.OneWay }).ToList()));
+            const svg = '<svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">';
+            const icons = {
+                Rickshaw: svg + '<circle cx="7" cy="18" r="4"/><circle cx="23" cy="18" r="4"/><path d="M7 18h9l4-7h3v7M3 12h10v6M3 12a8 8 0 0 1 9-8l1 8M20 11l-1-4h-3"/></svg>',
+                Bike: svg + '<circle cx="6" cy="17" r="4"/><circle cx="22" cy="17" r="4"/><path d="M6 17l5-7h7l4 7M11 10l3 7h3l3-5M17 10l-1-4h4M8 10h5"/></svg>',
+                Bus: '<i class="bi bi-bus-front"></i>', CNG: '<svg width="30" height="26" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(28 0) scale(-1 1)"><path d="M9 4h13a2 2 0 0 1 2 2v8"/><path d="M6.6 4.7 10 4"/><path d="M9 4 5.5 10v5.5H11"/><path d="M7.2 10 8.9 6.4"/><path d="M10.6 9.4l2.8 1.2M11 10l-.9 3.2"/><path d="M13 14v-2.2h3V14M12.4 14h4.8"/><path d="M17.2 6v8"/><path d="M15 14h9v3.3M18 15.6h4.4M18.6 16.8h3.2"/><path d="M10.5 17.2h5"/><path d="M3.8 16.5c0-1.7 1-2.7 1.7-2.7"/><circle cx="4.2" cy="15" r=".8"/><circle cx="6.5" cy="19.6" r="2.6"/><circle cx="6.5" cy="19.6" r=".8"/><path d="M3.4 17.4a3.4 3.4 0 0 1 6.2 0"/><circle cx="20.5" cy="19.6" r="3"/><circle cx="20.5" cy="19.6" r="1"/><path d="M17.2 17.4a4 4 0 0 1 6.6 0"/><path d="M24.2 14.6v1.4"/></g></svg>', Car: '<i class="bi bi-car-front"></i>'
+            };
+            const cards = document.getElementById("fareCards"), cant = document.getElementById("cantPay"), total = document.getElementById("fareTotal");
+            function sumFares() {
+                const on = [...cards.querySelectorAll("input:checked")];
+                const max = on.length ? Math.max(...on.map(i => +i.dataset.amt)) : 0;
+                const u = form.querySelector("[name=Units]").value || 1;
+                total.textContent = on.length ? fm(tx.max, dg(max), dg(u), dg(max * u)) : "";
+            }
+            function drawFares() {
+                const list = fares[hs.value] || fares[""] || [];
+                cards.innerHTML = list.map(f => '<label class="tc-o"><span class="tc-i">' + (icons[f.t] || "") + '</span><span class="tc-t"><b>' + (tx.names[f.t] || f.t) +
+                    '</b><span class="d-block small text-muted">' + fm(tx.going, dg(f.one)) + '</span></span><b>' + fm(tx.tk, dg(f.one * 2)) +
+                    '</b><input type="checkbox" name="Transports" value="' + f.v + '" data-amt="' + f.one * 2 + '" /></label>').join("")
+                    || '<div class="small text-muted mb-2">' + tx.nofares + '</div>';
+                cant.checked = false; sumFares();
+            }
+            cards.addEventListener("change", () => { if (cards.querySelector("input:checked")) cant.checked = false; sumFares(); });
+            cant.addEventListener("change", () => { if (cant.checked) cards.querySelectorAll("input").forEach(i => i.checked = false); sumFares(); });
+            form.querySelector("[name=Units]").addEventListener("input", sumFares);
+            hs.addEventListener("change", drawFares); drawFares();
+            let timer;
+            async function preview() {
+                const g = form.querySelector("input[name=BloodGroup]:checked");
+                if (!g) return;
+                const area = form.querySelector("[name=AreaId]").value;
+                const urg = form.querySelector("input[name=Urgency]:checked")?.value || "Urgent";
+                const res = await fetch(`@Url.Action("Preview")?group=${g.value}&areaId=${area}&urgency=${urg}`);
+                if (!res.ok) return;
+                const d = await res.json();
+                document.getElementById("pvCount").textContent = dg(d.count);
+                document.getElementById("pvText").textContent = fm(tx.recv, d.canReceiveFrom.join(", ")) + (d.count < 2 ? " " + tx.few : "");
+                document.querySelectorAll("#pvCompat span").forEach(s => s.classList.toggle("on", d.canReceiveFrom.includes(s.dataset.g)));
+                document.getElementById("pvWill").textContent = fm(tx.sms, dg(d.willAlert));
+                document.getElementById("pvList").innerHTML = d.top.length
+                    ? d.top.map(t => `<li><span class="gbadge sm">${esc(t.group)}</span><span class="grow"><b>${esc(t.name)}</b><span class="text-muted">${esc(t.area)}</span></span><span class="text-muted tnum">${esc(t.distance)}</span></li>`).join("")
+                    : '<li class="text-muted">' + tx.none + '</li>';
+            }
+            form.addEventListener("change", () => { clearTimeout(timer); timer = setTimeout(preview, 150); });
+            preview();
+        })();
+    </script>
+}

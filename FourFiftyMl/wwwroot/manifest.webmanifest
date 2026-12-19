@@ -1,0 +1,9 @@
+{
+  "name": "Four Fifty ml",
+  "short_name": "450 ml",
+  "start_url": "/Dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#be1a2e",
+  "icons": [ { "src": "/images/logo-mark.png", "sizes": "any", "type": "image/png" } ]
+}

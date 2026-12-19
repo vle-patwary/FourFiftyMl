@@ -1,0 +1,34 @@
+@model List<Hospital>
+@{
+    ViewData["Title"] = "Hospitals";
+}
+<div class="d-flex"><p class="text-muted mb-0">Hospitals offered in the request form.</p><a class="btn btn-light ms-auto me-2 text-nowrap" asp-action="Fares">Default fares</a><a class="btn btn-primary text-nowrap" asp-action="Create"><i class="bi bi-plus-lg"></i> Add hospital</a></div>
+<div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Name</th><th>Address</th><th>Phone</th><th>Distance</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var h in Model)
+            {
+                <tr>
+                    <td><b>@h.Name</b></td>
+                    <td>@h.Address</td>
+                    <td>@h.Phone</td>
+                    <td class="tnum">@(h.DistanceKm != null ? h.DistanceKm + " km" : "–")</td>
+                    <td>@if (h.IsActive) {
+                        <span class="pill p-ok">Active</span>
+                    } else
+                    {
+
+                        <span class="pill p-mute">Hidden</span>
+                    }
+                </td>
+                <td>
+                    <div class="tbl-actions">
+                        <a class="btn btn-sm btn-light" asp-action="Fares" asp-route-id="@h.Id">Fares</a><a class="btn btn-sm btn-light" asp-action="Edit" asp-route-id="@h.Id">Edit</a>
+                        <form asp-action="Delete" method="post"><input type="hidden" name="id" value="@h.Id" /><button class="btn btn-sm btn-light text-danger" data-confirm="Delete this hospital?">Delete</button></form>
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>    </table>
+</div>

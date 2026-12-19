@@ -1,0 +1,30 @@
+@model List<BloodRequest>
+@{
+    ViewData["Title"] = "Blood requests";
+    var status = (string)ViewBag.Status;
+    var group = (BloodGroup?)ViewBag.Group;
+}
+<div class="container">
+    <div class="page-head d-flex justify-content-between align-items-end flex-wrap gap-3">
+        <div><h1>Blood requests <span class="bn">রক্তের অনুরোধ</span></h1><p>Patients in and around Ward 48 who need blood. Open a request to offer help or share it.</p></div>
+        <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New request</a>
+    </div>
+    <div class="d-flex gap-2 flex-wrap my-3">
+        <a class="btn btn-sm @(status != "closed" ? "btn-dark" : "btn-light")" asp-route-status="open" asp-route-group="@group">Open</a>
+        <a class="btn btn-sm @(status == "closed" ? "btn-dark" : "btn-light")" asp-route-status="closed" asp-route-group="@group">Fulfilled</a>
+        <span class="vr mx-1"></span>
+        <a class="btn btn-sm @(group == null ? "btn-dark" : "btn-light")" asp-route-status="@status">All groups</a>
+        @foreach (var g in BloodGroups.All)
+        {
+            <a class="btn btn-sm @(group == g ? "btn-dark" : "btn-light")" asp-route-status="@status" asp-route-group="@g">@g.Label()</a>
+        }
+    </div>
+    @if (Model.Count == 0)
+    {
+        <div class="panel empty-state">No @(status == "closed" ? "fulfilled" : "open") requests@(group != null ? " for " + group.Value.Label() : "") right now.</div>
+    }
+    else
+    {
+        <div class="req-list">@foreach (var r in Model) { <partial name="_RequestCard" model="r" /> }</div>
+    }
+</div>

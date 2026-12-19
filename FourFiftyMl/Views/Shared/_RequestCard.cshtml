@@ -1,0 +1,68 @@
+@model BloodRequest
+@{
+    var accepted = Model.AcceptedCount;
+    var urgencyClass = "u-" + Model.Urgency.ToString().ToLowerInvariant();
+    var closed = Model.Status != RequestStatus.Open;
+    var due = BdTime.Until(Model.NeededBy);
+    var overdue = due == "overdue";
+    var pct = Model.Units <= 0 ? 0 : Math.Min(100, accepted * 100 / Model.Units);
+    var shareUrl = Url.Action("Track", "Requests", new { area = "", code = Model.TrackingCode }, Context.Request.Scheme);
+    var shareText = "🩸 জরুরি রক্ত প্রয়োজন | Blood needed\n" +
+        $"Group: {Model.BloodGroup.Label()} · {Model.Units} bag{(Model.Units > 1 ? "s" : "")}\n" +
+        $"Patient: {Model.PatientName}\n" +
+        $"Hospital: {Model.HospitalName}\n" +
+        $"When: {(overdue ? "as soon as possible" : due)}\n" +
+        $"Details and help: {shareUrl}\n" +
+        "Four Fifty ml · Ward 48, Tongi";
+}
+<article class="req @urgencyClass @(closed ? "closed" : "")">
+    <span class="req-g" aria-label="Blood group @Model.BloodGroup.Label()">@Model.BloodGroup.Label()</span>
+    <div class="req-body">
+        <div class="req-top">
+            <a class="req-name" asp-area="" asp-controller="Requests" asp-action="Track" asp-route-code="@Model.TrackingCode">@Model.PatientName</a>
+            @if (closed)
+            {
+                <span class="req-tag">@Model.Status</span>
+            }
+            else
+            {
+                <span class="req-tag req-urg"><i></i>@Model.Urgency</span>
+            }
+        </div>
+        <div class="req-hosp">@Model.HospitalName</div>
+        <div class="req-meta">
+            @Model.Reason<span class="sep">·</span>@(Model.Area?.Name ?? "Ward 48")<span class="sep">·</span>
+            @if (closed)
+            {
+                <span>Closed @BdTime.Ago(Model.ClosedAt ?? Model.CreatedAt)</span>
+            }
+            else if (overdue)
+            {
+
+                <span class="req-due">Overdue</span>
+            }
+            else
+            {
+
+                <span>Needed @due</span>
+            }
+            <span class="sep">·</span>Posted @BdTime.Ago(Model.CreatedAt)
+        </div>
+        <div class="req-foot">
+            <div class="req-prog" title="@accepted of @Model.Units bag@(Model.Units > 1 ? "s" : "") confirmed">
+                <div class="bar"><i style="width:@(pct)%"></i></div>
+                <span>@accepted/@Model.Units confirmed</span>
+            </div>
+            <span class="req-alerted">@Model.Alerts.Count notified</span>
+            <div class="req-acts">
+                @if (!closed)
+                {
+                    <button type="button" class="btn btn-sm btn-light sh" data-share="@shareText" aria-label="Share request for @Model.PatientName" aria-haspopup="dialog">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" /></svg>
+                    </button>
+                }
+                <a class="btn btn-sm @(closed ? "btn-light" : "btn-primary")" asp-area="" asp-controller="Requests" asp-action="Track" asp-route-code="@Model.TrackingCode">@(closed ? "View" : "I can help")</a>
+            </div>
+        </div>
+    </div>
+</article>

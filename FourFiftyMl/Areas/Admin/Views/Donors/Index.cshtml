@@ -1,0 +1,43 @@
+@model AdminDonorListViewModel
+@{ ViewData["Title"] = "Donors"; }
+<form method="get" class="panel row g-3 align-items-end">
+    <div class="col-md-3"><label class="form-label" for="q">Name or phone</label><input class="form-control" id="q" name="q" value="@Model.Q" /></div>
+    <div class="col-6 col-md-2"><label class="form-label" for="group">Group</label><select class="form-select" id="group" name="group"><option value="">Any</option>@foreach (var g in BloodGroups.All) { <option value="@g" selected="@(Model.Group == g)">@g.Label()</option> }</select></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="areaId">Block</label><select class="form-select" id="areaId" name="areaId" asp-items="Model.Areas"><option value="">All</option></select></div>
+    <div class="col-md-2"><label class="form-label" for="filter">Status</label>
+        <select class="form-select" id="filter" name="filter">
+            <option value="">All</option>
+            @foreach (var (v, l) in new[] { ("eligible", "Can give today"), ("resting", "Resting"), ("paused", "Alerts paused"), ("unverified", "Not verified"), ("inactive", "Deactivated") })
+            { <option value="@v" selected="@(Model.Filter == v)">@l</option> }
+        </select></div>
+    <div class="col-md-2 d-flex gap-2"><button class="btn btn-dark flex-grow-1">Filter</button></div>
+</form>
+<div class="text-muted small">@Model.TotalMatching donors</div>
+<div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>Donor</th><th>Block</th><th>Phone</th><th>Last donated</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+        @if (Model.Items.Count == 0) { <tr><td colspan="6" class="empty-state">No donors match.</td></tr> }
+        @foreach (var (d, e, isAdmin) in Model.Items)
+        {
+            <tr class="@(d.IsActive ? "" : "opacity-50")">
+                <td><div class="who"><span class="gbadge sm">@d.BloodGroup.Label()</span><span><b>@d.FullName @if (d.IsVerified) { <i class="bi bi-patch-check-fill text-primary" title="Verified"></i> } @if (isAdmin) { <span class="pill p-info">Admin</span> }</b><small>@d.Gender, @d.Age · @d.WeightKg kg</small></span></div></td>
+                <td>@d.Area?.Name</td>
+                <td class="phone-mask">@d.PhoneNumber</td>
+                <td>@(d.LastDonationDate is DateTime l ? BdTime.Format(l, "d MMM yyyy") : "Never")</td>
+                <td>@if (!d.IsActive) { <span class="pill p-mute">Deactivated</span> } else { @Ui.EligPill(e) }</td>
+                <td class="text-end"><a class="btn btn-sm btn-light" asp-action="Details" asp-route-id="@d.Id">Open</a></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+@if (Model.Pages > 1)
+{
+    <nav class="d-flex gap-2 justify-content-center" aria-label="Pages">
+        @for (var p = 1; p <= Model.Pages; p++)
+        {
+            <a class="btn btn-sm @(p == Model.Page ? "btn-dark" : "btn-light")" asp-route-page="@p" asp-route-q="@Model.Q" asp-route-group="@Model.Group" asp-route-areaId="@Model.AreaId" asp-route-filter="@Model.Filter">@p</a>
+        }
+    </nav>
+}

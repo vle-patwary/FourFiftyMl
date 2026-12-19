@@ -1,0 +1,852 @@
+@model DonorDashboardViewModel
+@{
+    var d = Model.Donor;
+    var e = Model.Eligibility;
+    ViewData["Title"] = T["My alerts"];
+    var pending = Model.Alerts.Count(a => a.Response == AlertResponse.Pending && a.BloodRequest!.Status == RequestStatus.Open);
+    var accepted = Model.Alerts.Count(a => a.Response == AlertResponse.Accepted);
+    var donated = Model.Alerts.Count(a => a.Response == AlertResponse.Donated);
+    var restPct = e.DaysSinceLast is int ds ? Math.Min(100, ds * 100 / Math.Max(1, Model.MinDays)) : 100;
+    var ready = e.IsEligible && d.IsAvailable;
+    var level = ready ? 100 : Math.Max(restPct, 5);
+    var liquidY = (135 - level * 105 / 100.0 - 8).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+    var daysLeft = e.NextEligibleOn is DateTime nx ? Math.Max(0, (int)Math.Ceiling((nx - DateTime.UtcNow).TotalDays)) : 0;
+    var ringLen = 163.4; // 2 * PI * 26
+
+    // Big "needed in" figure for a row: (number, unit)
+    (string n, string u) Need(DateTime utc)
+    {
+        var span = utc - DateTime.UtcNow;
+        if (span.TotalMinutes <= 0) return (T["Now"], T["overdue"]);
+        if (span.TotalMinutes < 60) return (T.N((int)span.TotalMinutes), T["min"]);
+        if (span.TotalHours < 48) { var h = (int)Math.Round(span.TotalHours); return (T.N(h), T[h == 1 ? "hour" : "hours"]); }
+        return (T.N((int)span.TotalDays), T["days"]);
+    }
+
+    string AreaName(Area? a) => a == null ? T["Ward 48"] : (T.IsBn && a.NameBn != null ? a.NameBn : a.Name);
+
+    // The fare or pickup text, translated
+    string TravelLabel(DonorAlert a) => a.Travel switch
+    {
+        TravelChoice.Fare => T.F("{0} fare {1} Tk (round trip)", T[a.Transport.ToString()!], a.FareAmount),
+        TravelChoice.Pickup => T["Pickup and drop needed"],
+        TravelChoice.NoFare => T["No fare needed"],
+        _ => ""
+    };
+}
+
+@section Head {
+    <style>
+        .al-head {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            gap: 22px;
+            align-items: center;
+        }
+
+        .al-bag {
+            width: 96px;
+            height: 128px;
+            flex: none;
+        }
+
+            .al-bag svg {
+                width: 100%;
+                height: 100%;
+                overflow: visible;
+            }
+
+            .al-bag .wave {
+                animation: alWave 4s linear infinite;
+            }
+
+            .al-bag .wave2 {
+                animation: alWave 6s linear infinite reverse;
+            }
+
+        @@keyframes alWave {
+            to {
+                transform: translateX(-60px);
+            }
+        }
+
+        .al-bag text {
+            font: 600 20px var(--f-display);
+            text-anchor: middle;
+            fill: var(--brand);
+        }
+
+        .al-eyebrow {
+            font-size: 11.5px;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+            color: var(--muted);
+            font-weight: 600;
+            margin: 0 0 2px;
+        }
+
+        .al-head h1 {
+            margin: 0 0 2px;
+        }
+
+        .al-status {
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+
+            .al-status.rest {
+                background: var(--warn-soft);
+                color: var(--warn);
+            }
+
+            .al-status.go {
+                background: var(--brand-soft);
+                color: var(--brand);
+            }
+
+            .al-status ul {
+                margin: 4px 0 0;
+                padding-left: 18px;
+            }
+
+        .al-switch {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+            .al-switch form {
+                margin: 0;
+            }
+
+        .switch {
+            position: relative;
+            width: 48px;
+            height: 28px;
+            border-radius: 99px;
+            border: 0;
+            background: var(--line);
+            cursor: pointer;
+            padding: 0;
+            transition: background .2s;
+        }
+
+            .switch::after {
+                content: "";
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: #fff;
+                box-shadow: 0 1px 3px rgba(0,0,0,.25);
+                transition: left .2s;
+            }
+
+            .switch[aria-checked="true"] {
+                background: var(--ok);
+            }
+
+                .switch[aria-checked="true"]::after {
+                    left: 23px;
+                }
+
+        .al-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .al-tab {
+            text-align: left;
+            border: 1px solid var(--line);
+            background: var(--surface);
+            border-radius: 12px;
+            padding: 12px 14px;
+            cursor: pointer;
+            color: var(--ink);
+            position: relative;
+            font: inherit;
+        }
+
+            .al-tab b {
+                display: block;
+                font: 600 24px/1.1 var(--f-display);
+                font-variant-numeric: tabular-nums;
+            }
+
+            .al-tab span {
+                font-size: 13px;
+                color: var(--muted);
+            }
+
+            .al-tab[aria-pressed="true"] {
+                border-color: var(--brand);
+                box-shadow: inset 0 0 0 1px var(--brand);
+            }
+
+            .al-tab.hot b {
+                color: var(--brand);
+            }
+
+            .al-tab.hot.has::after {
+                content: "";
+                position: absolute;
+                top: 12px;
+                right: 12px;
+                width: 9px;
+                height: 9px;
+                border-radius: 50%;
+                background: var(--brand);
+                animation: alPing 1.6s infinite;
+            }
+
+        @@keyframes alPing {
+            0% {
+                box-shadow: 0 0 0 0 rgba(190,26,46,.5);
+            }
+
+            100% {
+                box-shadow: 0 0 0 10px rgba(190,26,46,0);
+            }
+        }
+
+        .al-list {
+            display: grid;
+        }
+
+        .al-row {
+            display: grid;
+            grid-template-columns: 84px minmax(0, 1fr) auto;
+            gap: 20px;
+            padding: 20px 4px;
+            border-top: 1px solid var(--line);
+            position: relative;
+        }
+
+            .al-row:first-child {
+                border-top: 0;
+                padding-top: 4px;
+            }
+
+            .al-row[hidden] {
+                display: none;
+            }
+
+        .al-when {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-right: 1px solid var(--line);
+            padding-right: 16px;
+            min-height: 72px;
+        }
+
+            .al-when small {
+                font-size: 11px;
+                letter-spacing: .08em;
+                text-transform: uppercase;
+                color: var(--muted);
+                font-weight: 600;
+            }
+
+            .al-when b {
+                font: 600 30px/1.1 var(--f-display);
+                font-variant-numeric: tabular-nums;
+            }
+
+                .al-when b.w {
+                    font-size: 21px;
+                }
+
+                .al-when b.ck {
+                    color: var(--ok);
+                }
+
+            .al-when span {
+                font-size: 13px;
+                color: var(--muted);
+            }
+
+        .al-row.critical .al-when b {
+            color: var(--brand);
+        }
+
+        .al-row.urgent .al-when b {
+            color: #b8720f;
+        }
+
+        .al-row.planned .al-when b {
+            color: var(--info);
+        }
+
+        .al-kick {
+            font-size: 12px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+        .k-critical {
+            color: var(--brand);
+        }
+
+        .k-urgent {
+            color: #b8720f;
+        }
+
+        .k-planned {
+            color: var(--info);
+        }
+
+        .k-done {
+            color: var(--ok);
+        }
+
+        .al-row h3 {
+            font: 600 18px/1.25 var(--f-display);
+            margin: 2px 0 0;
+        }
+
+        .al-hosp {
+            margin: 2px 0 0;
+            font-size: 14.5px;
+        }
+
+        .al-meta {
+            margin: 2px 0 0;
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .al-bags {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+            .al-bags i {
+                width: 28px;
+                height: 6px;
+                border-radius: 3px;
+                background: var(--sunk);
+                box-shadow: inset 0 0 0 1px var(--line);
+            }
+
+                .al-bags i.f {
+                    background: var(--brand);
+                    box-shadow: none;
+                }
+
+            .al-bags span {
+                font-size: 12.5px;
+                color: var(--muted);
+                margin-left: 6px;
+            }
+
+        .al-call {
+            margin-top: 10px;
+            background: var(--ok-soft);
+            color: var(--ok);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 14px;
+        }
+
+        .al-side {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            justify-content: center;
+            gap: 6px;
+            min-width: 140px;
+            text-align: center;
+        }
+
+            .al-side form {
+                margin: 0;
+                display: grid;
+                gap: 6px;
+            }
+
+            .al-side .btn-primary {
+                text-align: center;
+                border-radius: 999px;
+                padding: 8px 20px;
+                font-weight: 600;
+            }
+
+        .al-lnk {
+            background: none;
+            border: 0;
+            color: var(--muted);
+            font: 500 13.5px var(--f-body);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            cursor: pointer;
+            padding: 4px;
+            text-align: center;
+        }
+
+            .al-lnk:hover {
+                color: var(--ink);
+            }
+
+        .al-res {
+            font-size: 12.5px;
+            font-weight: 600;
+            padding: 3px 10px;
+            border-radius: 99px;
+            background: var(--ok-soft);
+            color: var(--ok);
+        }
+
+            .al-res.mute {
+                background: var(--sunk);
+                color: var(--muted);
+            }
+
+        .al-row.new::after {
+            content: "";
+            position: absolute;
+            left: -10px;
+            top: 30px;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--brand);
+        }
+
+        .al-empty {
+            text-align: center;
+            padding: 26px 10px;
+            color: var(--muted);
+            border: 1px dashed var(--line);
+            border-radius: 12px;
+        }
+
+            .al-empty b {
+                display: block;
+                color: var(--ink);
+                font-family: var(--f-display);
+            }
+
+        .al-next {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+            .al-next .ring {
+                width: 64px;
+                height: 64px;
+                flex: none;
+            }
+
+                .al-next .ring circle {
+                    fill: none;
+                    stroke-width: 7;
+                }
+
+                .al-next .ring .bg {
+                    stroke: var(--sunk);
+                }
+
+                .al-next .ring .fg {
+                    stroke: var(--warn);
+                    stroke-linecap: round;
+                }
+
+                .al-next .ring.ok .fg {
+                    stroke: var(--ok);
+                }
+
+                .al-next .ring text {
+                    font: 600 15px var(--f-display);
+                    fill: var(--ink);
+                    text-anchor: middle;
+                }
+
+        .al-how {
+            display: grid;
+            gap: 12px;
+            font-size: 14px;
+        }
+
+            .al-how div {
+                display: grid;
+                grid-template-columns: 28px 1fr;
+                gap: 10px;
+            }
+
+            .al-how em {
+                font: 600 13px var(--f-display);
+                font-style: normal;
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: var(--brand-soft);
+                color: var(--brand);
+                display: grid;
+                place-items: center;
+            }
+
+        @@media (max-width: 600px) {
+            .al-head {
+                grid-template-columns: auto minmax(0, 1fr);
+                gap: 14px;
+            }
+
+            .al-bag {
+                width: 76px;
+                height: 101px;
+            }
+
+            .al-switch {
+                grid-column: 1 / -1;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+
+            .al-tabs {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .al-row {
+                grid-template-columns: 64px minmax(0, 1fr);
+                gap: 14px;
+            }
+
+                .al-row .al-side {
+                    grid-column: 1 / -1;
+                    flex-direction: row;
+                    align-items: center;
+                    justify-content: flex-start;
+                    gap: 14px;
+                }
+
+            .al-side form {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                flex: 1;
+            }
+
+            .al-side > .btn-primary {
+                flex: 1;
+            }
+
+            .al-when {
+                padding-right: 10px;
+            }
+
+                .al-when b {
+                    font-size: 24px;
+                }
+
+                    .al-when b.w {
+                        font-size: 19px;
+                    }
+
+            .al-row.new::after {
+                display: none;
+            }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .al-bag .wave, .al-bag .wave2, .al-tab.hot.has::after {
+                animation: none;
+            }
+        }
+    </style>
+}
+
+<div class="container">
+    <partial name="_PushButton" />
+    <div class="panel mt-3">
+        <div class="al-head">
+            <div class="al-bag" role="img" aria-label="@(ready ? T["Ready to donate"] : restPct + "%")">
+                <svg viewBox="0 0 120 160" aria-hidden="true">
+                    <defs><clipPath id="alBagClip"><path d="M34 30 h52 a14 14 0 0 1 14 14 v77 a14 14 0 0 1 -14 14 h-52 a14 14 0 0 1 -14 -14 v-77 a14 14 0 0 1 14 -14 z" /></clipPath></defs>
+                    <path d="M60 4 v10" stroke="#be1a2e" stroke-width="3" stroke-linecap="round" fill="none" />
+                    <rect x="46" y="12" width="28" height="22" rx="6" fill="var(--surface)" stroke="#be1a2e" stroke-width="3" />
+                    <circle cx="60" cy="22" r="3.5" fill="#be1a2e" />
+                    <path d="M34 30 h52 a14 14 0 0 1 14 14 v77 a14 14 0 0 1 -14 14 h-52 a14 14 0 0 1 -14 -14 v-77 a14 14 0 0 1 14 -14 z" fill="var(--sunk)" />
+                    <g clip-path="url(#alBagClip)">
+                        <g style="transform:translateY(@(liquidY)px)">
+                            <path class="wave2" fill="#d42a3f" opacity=".5" d="M-60 8 q15 -5 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 V170 H-60z" />
+                            <path class="wave" fill="#be1a2e" d="M-60 8 q15 5 30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 t30 0 V170 H-60z" />
+                        </g>
+                    </g>
+                    <path d="M34 30 h52 a14 14 0 0 1 14 14 v77 a14 14 0 0 1 -14 14 h-52 a14 14 0 0 1 -14 -14 v-77 a14 14 0 0 1 14 -14 z" fill="none" stroke="#be1a2e" stroke-width="3" />
+                    <g stroke="#be1a2e" stroke-opacity=".35" stroke-width="2" stroke-linecap="round"><path d="M30 60 h12" /><path d="M30 80 h8" /><path d="M30 100 h12" /><path d="M30 120 h8" /></g>
+                    <rect x="46" y="66" width="38" height="30" rx="6" fill="#fff" />
+                    <text x="65" y="88">@d.BloodGroup.Label()</text>
+                    <path d="M60 150 v6" stroke="#be1a2e" stroke-width="3" stroke-linecap="round" />
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <div class="al-eyebrow">@T["My alerts"]</div>
+                <h1>@T.F("Hello, {0}", d.FullName.Split(' ').Last())</h1>
+                <div class="text-muted">@T.F("Requests near you that need {0} blood.", d.BloodGroup.Label())</div>
+                @if (!e.IsEligible)
+                {
+                    <div class="al-status rest">
+                        <b>@T["Not receiving alerts."]</b>
+                        @if (e.NextEligibleOn is DateTime nxt)
+                        {
+                            <text> @Html.Raw(T.F("You can give again on <b>{0}</b>. You can still see past alerts.", T.Dt(BdTime.Format(nxt, "d MMM yyyy"))))</text>
+                        }
+                        <ul>
+                            @foreach (var reason in e.Reasons)
+                            {
+                                <li>@reason</li>
+                            }
+                        </ul>
+                    </div>
+                }
+                else if (!d.IsAvailable)
+                {
+                    <div class="al-status rest"><b>@T["Alerts are paused."]</b> @T["Turn them on to hear about nearby requests."]</div>
+                }
+                else
+                {
+                    <div class="al-status go"><b>@T["Ready to give."]</b> @T["You will be alerted when a nearby patient needs your blood."]</div>
+                }
+            </div>
+            <div class="al-switch">
+                <span id="alSwitchLbl">@(d.IsAvailable ? T["Receiving alerts"] : T["Alerts paused"])</span>
+                <form asp-action="ToggleAvailability" method="post">
+                    <button type="submit" class="switch" role="switch" aria-checked="@(d.IsAvailable ? "true" : "false")" aria-labelledby="alSwitchLbl"></button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mt-0">
+        <div class="col-lg-8 d-grid gap-4 align-content-start">
+            <div class="al-tabs" role="group" aria-label="@T["Filter alerts"]">
+                <button type="button" class="al-tab" data-f="all" aria-pressed="true"><b>@T.N(Model.Alerts.Count)</b><span>@T["All"]</span></button>
+                <button type="button" class="al-tab hot @(pending > 0 ? "has" : "")" data-f="pending" aria-pressed="false"><b>@T.N(pending)</b><span>@T["Waiting for you"]</span></button>
+                <button type="button" class="al-tab" data-f="accepted" aria-pressed="false"><b>@T.N(accepted)</b><span>@T["You said yes"]</span></button>
+                <button type="button" class="al-tab" data-f="donated" aria-pressed="false"><b>@T.N(donated)</b><span>@T["Donated"]</span></button>
+            </div>
+
+            <div class="panel">
+                <div class="panel-h"><h2 id="alListTitle">@T["All alerts"]</h2><span class="text-muted small">@(pending > 0 ? T.F("{0} waiting for your reply", pending) : "")</span></div>
+                @if (Model.Alerts.Count == 0)
+                {
+                    <div class="al-empty"><b>@T["All quiet in Ward 48"]</b>@T.F("When a {0} request opens nearby, it shows up here first, and we'll send you an SMS.", d.BloodGroup.Label())</div>
+                }
+                else
+                {
+                    <div class="al-list" id="alertList">
+                        @foreach (var a in Model.Alerts)
+                        {
+                            var r = a.BloodRequest!;
+                            var isOpen = r.Status == RequestStatus.Open;
+                            var isPending = a.Response == AlertResponse.Pending && isOpen;
+                            var state = isPending ? "pending" : a.Response == AlertResponse.Accepted ? "accepted" : a.Response == AlertResponse.Donated ? "donated" : "other";
+                            var urg = r.Urgency.ToString().ToLowerInvariant();
+                            var cls = a.Response == AlertResponse.Donated ? "done" : urg;
+                            var need = Need(r.NeededBy);
+                            <div class="al-row @cls @(isPending ? "new" : "")" data-st="@state">
+                                <div class="al-when">
+                                    @if (a.Response == AlertResponse.Donated)
+                                    {
+                                        <small>@T["Status"]</small><b class="ck">&#10003;</b><span>@T["Donated"]</span>
+                                    }
+                                    else if (!isOpen)
+                                    {
+                                        <small>@T["Status"]</small><b class="w">@T["Closed"]</b><span>@T[r.Status.ToString()]</span>
+                                    }
+                                    else if (a.Response == AlertResponse.Declined)
+                                    {
+                                        <small>@T["Status"]</small><b class="ck" style="color:var(--muted)">&ndash;</b><span>@T["Declined"]</span>
+                                    }
+                                    else
+                                    {
+                                        <small>@T["Needed"]</small><b class="@(need.n.Length > 2 ? "w" : "")">@need.n</b><span>@need.u</span>
+                                    }
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="al-kick"><span class="k-@(a.Response == AlertResponse.Donated ? "done" : urg)">@(a.Response == AlertResponse.Donated ? T["You donated"] : T[r.Urgency.ToString()])</span> &middot; @T.F("{0} blood", r.BloodGroup.Label())</div>
+                                    <h3>@r.PatientName</h3>
+                                    <p class="al-hosp mb-0">@r.HospitalName</p>
+                                    <p class="al-meta mb-0">@T.F("{0} from you · alerted {1}", T.Dist(MapGeometry.Format(a.DistanceMeters)), T.Time(BdTime.Ago(a.SentAt)))</p>
+                                    <div class="al-bags" role="img" aria-label="@T.F("{0} of {1} bags confirmed", r.AcceptedCount, r.Units)">
+                                        @for (var i = 0; i < Math.Min(r.Units, 10); i++)
+                                        {
+                                            <i class="@(i < r.AcceptedCount ? "f" : "")"></i>
+                                        }
+                                        <span>@T.F(r.Units == 1 ? "{0} of {1} bag confirmed" : "{0} of {1} bags confirmed", r.AcceptedCount, r.Units)</span>
+                                    </div>
+                                    @if (a.Response == AlertResponse.Accepted && isOpen)
+                                    {
+                                        <div class="al-call">@T.F("Thank you. Call {0} on {1} and go to the hospital.", r.ContactName, r.ContactPhone)</div>
+                                    }
+                                </div>
+                                <div class="al-side">
+                                    @if (isPending)
+                                    {
+                                        <a class="btn btn-primary" asp-controller="Requests" asp-action="Track" asp-route-code="@r.TrackingCode">@T["I can donate"]</a>
+                                        <form asp-action="Respond" method="post">
+                                            <input type="hidden" name="id" value="@a.Id" />
+                                            <button class="al-lnk" name="accept" value="false">@T["Can't today"]</button>
+                                        </form>
+                                    }
+                                    else if (a.Response == AlertResponse.Accepted || a.Response == AlertResponse.Donated)
+                                    {
+                                        <span class="al-res">@(a.Response == AlertResponse.Donated ? T["Donated"] : T["You said yes"])</span>
+                                        @if (a.Travel != TravelChoice.NotChosen)
+                                        {
+                                            <span class="small text-muted">@TravelLabel(a)</span>
+                                            @if (a.Travel == TravelChoice.Fare && a.Response == AlertResponse.Accepted)
+                                            {
+                                                <span class="small text-muted">@T["Fare is paid after you donate"]</span>
+                                            }
+                                            @if (a.Travel != TravelChoice.NoFare && a.Response == AlertResponse.Donated)
+                                            {
+                                                if (a.TravelReceived)
+                                                {
+                                                    <span class="al-res">@T["Received ✓"]</span>
+                                                }
+                                                else
+                                                {
+                                                    <form asp-action="TravelReceived" method="post">
+                                                        <input type="hidden" name="id" value="@a.Id" />
+                                                        <button class="btn btn-sm btn-light">@(a.Travel == TravelChoice.Fare ? T["I received the fare"] : T["I was picked up"])</button>
+                                                    </form>
+                                                }
+                                            }
+                                        }
+                                    }
+                                    else if (a.Response == AlertResponse.Pending)
+                                    {
+                                        <span class="al-res mute">@T["No reply"]</span>
+                                    }
+                                    <a class="al-lnk" asp-controller="Requests" asp-action="Track" asp-route-code="@r.TrackingCode">@T["Details"]</a>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="al-empty" id="alNone" hidden><b>@T["Nothing here"]</b>@T["No alerts in this group yet."]</div>
+                }
+            </div>
+
+            @if (Model.OpenCompatible.Count > 0)
+            {
+                <div class="panel">
+                    <div class="panel-h"><h2>@T["Other open requests you can help"]</h2><span class="text-muted small">@T["Your blood matches"]</span></div>
+                    <div class="al-list">
+                        @foreach (var r in Model.OpenCompatible)
+                        {
+                            var urg = r.Urgency.ToString().ToLowerInvariant();
+                            var need = Need(r.NeededBy);
+                            <div class="al-row @urg">
+                                <div class="al-when"><small>@T["Needed"]</small><b class="@(need.n.Length > 2 ? "w" : "")">@need.n</b><span>@need.u</span></div>
+                                <div class="min-w-0">
+                                    <div class="al-kick"><span class="k-@urg">@T[r.Urgency.ToString()]</span> &middot; @T.F("{0} blood", r.BloodGroup.Label())</div>
+                                    <h3>@r.PatientName</h3>
+                                    <p class="al-hosp mb-0">@r.HospitalName</p>
+                                    <p class="al-meta mb-0">@T.F("{0} · {1} · {2} · {3} notified", T[r.Reason], AreaName(r.Area), T.F("posted {0}", T.Time(BdTime.Ago(r.CreatedAt))), r.Alerts.Count)</p>
+                                    <div class="al-bags" role="img" aria-label="@T.F("{0} of {1} bags confirmed", r.AcceptedCount, r.Units)">
+                                        @for (var i = 0; i < Math.Min(r.Units, 10); i++)
+                                        {
+                                            <i class="@(i < r.AcceptedCount ? "f" : "")"></i>
+                                        }
+                                        <span>@T.F(r.Units == 1 ? "{0} of {1} bag confirmed" : "{0} of {1} bags confirmed", r.AcceptedCount, r.Units)</span>
+                                    </div>
+                                </div>
+                                <div class="al-side">
+                                    <a class="btn btn-primary" asp-area="" asp-controller="Requests" asp-action="Track" asp-route-code="@r.TrackingCode">@T["I can help"]</a>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="col-lg-4 d-grid gap-4 align-content-start">
+            <div class="panel">
+                @if (e.IsEligible)
+                {
+                    <div class="eyebrow mb-2">@T["Eligibility"]</div>
+                    <div class="al-next">
+                        <svg class="ring ok" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="26" /><circle class="fg" cx="32" cy="32" r="26" stroke-dasharray="@ringLen.ToString(System.Globalization.CultureInfo.InvariantCulture)" stroke-dashoffset="0" transform="rotate(-90 32 32)" /><text x="32" y="37">&#10003;</text></svg>
+                        <div><b style="font:600 16px var(--f-display);color:var(--ok)">@T["Eligible now"]</b><div class="text-muted small">@T["You can say yes to any alert."]</div></div>
+                    </div>
+                }
+                else if (e.NextEligibleOn is DateTime next)
+                {
+                    var off = (ringLen * (1 - restPct / 100.0)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+                    <div class="eyebrow mb-2">@T["Next donation"]</div>
+                    <div class="al-next">
+                        <svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="bg" cx="32" cy="32" r="26" /><circle class="fg" cx="32" cy="32" r="26" stroke-dasharray="@ringLen.ToString(System.Globalization.CultureInfo.InvariantCulture)" stroke-dashoffset="@off" transform="rotate(-90 32 32)" /><text x="32" y="37">@T.N(daysLeft)</text></svg>
+                        <div><b style="font:600 16px var(--f-display)">@T.F("{0} days left", daysLeft)</b><div class="text-muted small">@T.F("You can give again on {0}.", T.Dt(BdTime.Format(next, "d MMM yyyy")))</div></div>
+                    </div>
+                }
+                else
+                {
+                    <div class="eyebrow mb-2">@T["Eligibility"]</div>
+                    <b style="color:var(--warn)">@T["Not eligible right now"]</b>
+                    <ul class="small mb-0 ps-3 mt-1">
+                        @foreach (var reason in e.Reasons)
+                        {
+                            <li>@reason</li>
+                        }
+                    </ul>
+                }
+            </div>
+            <div class="panel">
+                <div class="eyebrow mb-2">@T["Your blood can go to"]</div>
+                <div class="compat">
+                    @foreach (var g in BloodGroups.All)
+                    {
+                        <span class="@(d.BloodGroup.CanDonateTo().Contains(g) ? "on" : "")">@g.Label()</span>
+                    }
+                </div>
+                <p class="text-muted small mt-2 mb-0">@T.F("{0} can help {1} of {2} blood groups.", d.BloodGroup.Label(), d.BloodGroup.CanDonateTo().Count(), BloodGroups.All.Count())</p>
+            </div>
+            <div class="panel">
+                <div class="eyebrow mb-2">@T["How alerts work"]</div>
+                <div class="al-how">
+                    <div><em>@T.N(1)</em><span>@T["A request is posted within your ward area."]</span></div>
+                    <div><em>@T.N(2)</em><span>@T["If your group matches and you are eligible, you get an alert."]</span></div>
+                    <div><em>@T.N(3)</em><span>@T["Say yes and the family's number appears for you to call."]</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section Scripts {
+    <script>
+        document.addEventListener("ff:alert", () => setTimeout(() => location.reload(), 2500));
+        (function () {
+            var tabs = document.querySelectorAll(".al-tab"), rows = document.querySelectorAll(".al-row"),
+                none = document.getElementById("alNone"), title = document.getElementById("alListTitle");
+            var names = @Json.Serialize(new { all = T["All alerts"], pending = T["Waiting for you"], accepted = T["You said yes"], donated = T["Donated"] });
+            tabs.forEach(function (t) {
+                t.addEventListener("click", function () {
+                    var f = t.dataset.f, shown = 0;
+                    tabs.forEach(function (x) { x.setAttribute("aria-pressed", x === t ? "true" : "false"); });
+                    rows.forEach(function (r) { var ok = f === "all" || r.dataset.st === f; r.hidden = !ok; if (ok) shown++; });
+                    if (none) none.hidden = shown > 0;
+                    if (title) title.textContent = names[f];
+                });
+            });
+        })();
+    </script>
+}

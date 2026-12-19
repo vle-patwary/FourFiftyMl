@@ -1,0 +1,758 @@
+﻿@model HomeViewModel
+@{
+    ViewData["Title"] = "Blood donors of Ward 48";
+    var critical = Model.Requests.FirstOrDefault(r => r.Urgency == Urgency.Critical);
+}
+
+@section Head {
+    <style>
+        /* ---------- Hero: heartbeat card ---------- */
+        .hero.hb {
+            background: radial-gradient(1200px 600px at 85% 10%, #fbd5da 0%, rgba(251, 213, 218, 0) 60%), linear-gradient(170deg, #fff8f8 0%, #fde6e9 100%);
+            border-bottom: 1px solid var(--brand-line);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hb-rings {
+            position: absolute;
+            right: -180px;
+            top: -120px;
+            width: 760px;
+            height: 760px;
+            pointer-events: none;
+        }
+
+            .hb-rings i {
+                position: absolute;
+                inset: 0;
+                margin: auto;
+                border-radius: 50%;
+                border: 1px solid rgba(190, 26, 46, .13);
+            }
+
+        .hb-alert {
+            background: linear-gradient(90deg, #8f1022, #a8142a);
+            color: #fff;
+            position: relative;
+            z-index: 2;
+            border-radius: 0 0 16px 16px;
+            box-shadow: 0 6px 18px rgba(143, 16, 34, .18);
+        }
+
+            .hb-alert::after {
+                content: "";
+                position: absolute;
+                left: 12%;
+                right: 12%;
+                bottom: 0;
+                height: 2px;
+                background: linear-gradient(90deg, transparent, #ff9aa6, transparent);
+            }
+
+        .hb-alert-in {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            flex-wrap: wrap;
+        }
+
+            .hb-alert-in .ico {
+                display: inline-grid;
+                place-items: center;
+                width: 32px;
+                height: 32px;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, .16);
+                font-size: 15px;
+                line-height: 1;
+            }
+
+            .hb-alert-in .txt {
+                font-size: 15.5px;
+            }
+
+                .hb-alert-in .txt b {
+                    font-family: var(--f-display);
+                    font-weight: 600;
+                }
+
+        .hb-alert .btn {
+            margin-left: auto;
+            padding: 6px 16px;
+            font-size: 14.5px;
+            font-weight: 600;
+            background: #fff;
+            color: var(--brand-dark);
+            border-color: #fff;
+            border-radius: 10px;
+        }
+
+        .hb-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+            gap: 56px;
+            align-items: center;
+            padding-block: clamp(32px, 6vh, 64px);
+            position: relative;
+            z-index: 1;
+        }
+
+        .hb-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, .8);
+            border: 1px solid var(--brand-line);
+            border-radius: 99px;
+            padding: 6px 14px;
+            font-size: 12.5px;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: var(--brand);
+            box-shadow: 0 1px 2px rgba(143, 16, 34, .06);
+        }
+
+            .hb-pill span {
+                color: var(--muted);
+                font-weight: 500;
+            }
+
+            .hb-pill i {
+                width: 9px;
+                height: 9px;
+                border-radius: 50%;
+                background: var(--brand);
+                box-shadow: 0 0 0 3px rgba(190, 26, 46, .18);
+            }
+
+        .hb-copy h1 {
+            font-weight: 700;
+            font-style: normal;
+            font-size: clamp(2.3rem, 5.2vw, 4.1rem);
+            line-height: 1.04;
+            letter-spacing: -.025em;
+            margin: 22px 0 18px;
+            color: #2a0f16;
+        }
+
+            .hb-copy h1 em {
+                display: block;
+                font-style: normal;
+                font-weight: 700;
+                color: var(--brand);
+            }
+
+        .hb-copy .lede {
+            font-size: 1.12rem;
+            max-width: 34em;
+            margin: 0 0 14px;
+            color: #3d3033;
+        }
+
+        .hb-bn {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--brand);
+            margin: 0 0 8px;
+            line-height: 1.5;
+        }
+
+        .hb-tag {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: .95rem;
+            color: var(--muted);
+            margin: 0 0 24px;
+        }
+
+            .hb-tag i {
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: var(--brand-soft);
+                color: var(--brand);
+                display: grid;
+                place-items: center;
+                font-style: normal;
+                font-weight: 600;
+                flex: none;
+            }
+
+        .hb-ask {
+            font-weight: 600;
+            margin: 0 0 10px;
+            font-size: 1rem;
+        }
+
+        .hb-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .hb-chip {
+            font: 600 1rem var(--f-display);
+            color: var(--brand-dark);
+            background: rgba(255, 255, 255, .9);
+            border: 1.5px solid var(--brand-line);
+            border-radius: 12px;
+            padding: 9px 18px;
+            cursor: pointer;
+            transition: all .2s;
+            box-shadow: 0 1px 2px rgba(143, 16, 34, .06);
+        }
+
+            .hb-chip:hover {
+                border-color: var(--brand);
+            }
+
+            .hb-chip[aria-pressed="true"] {
+                background: var(--brand);
+                color: #fff;
+                border-color: var(--brand);
+            }
+
+        .hb-match {
+            min-height: 1.6em;
+            margin: 0 0 18px;
+            color: var(--brand-dark);
+            font-size: .95rem;
+        }
+
+        /* Request / donate buttons: blood wave + beating heart */
+        .hb-btns {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .hb-wave, .hb-give {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            height: 56px;
+            padding: 0 30px;
+            border-radius: 16px;
+            font: 600 1.05rem/1 var(--f-display);
+            text-decoration: none;
+            white-space: nowrap;
+            cursor: pointer;
+            transition: transform .15s, box-shadow .2s;
+        }
+
+            .hb-wave:active, .hb-give:active {
+                transform: scale(.97);
+            }
+
+        .hb-wave {
+            background: #d9283e;
+            color: #fff;
+            overflow: hidden;
+            box-shadow: 0 8px 18px rgba(190, 26, 46, .28);
+        }
+
+            .hb-wave:hover {
+                color: #fff;
+                box-shadow: 0 10px 22px rgba(190, 26, 46, .36);
+            }
+
+        .hb-give {
+            background: #fff;
+            color: var(--brand-dark);
+            box-shadow: inset 0 0 0 1.5px var(--brand-line);
+        }
+
+            .hb-give:hover {
+                color: var(--brand-dark);
+                box-shadow: inset 0 0 0 1.5px var(--brand);
+            }
+
+        .hb-btns .t {
+            position: relative;
+            z-index: 2;
+        }
+
+        .hb-wave .wv {
+            position: absolute;
+            left: 0;
+            bottom: 0;
+            width: 200%;
+            height: 70%;
+            z-index: 1;
+            animation: hbwv 4s linear infinite;
+        }
+
+            .hb-wave .wv.b {
+                height: 62%;
+                opacity: .55;
+                animation-duration: 6.5s;
+                animation-direction: reverse;
+            }
+
+            .hb-wave .wv path {
+                fill: #a8142a;
+            }
+
+        .hb-give .beat {
+            flex: none;
+            animation: hbheart 1.4s ease-in-out infinite;
+        }
+
+        @@keyframes hbwv {
+            to {
+                transform: translateX(-50%);
+            }
+        }
+
+        @@keyframes hbheart {
+            0%, 40%, 100% {
+                transform: scale(1);
+            }
+
+            15% {
+                transform: scale(1.22);
+            }
+
+            28% {
+                transform: scale(1.05);
+            }
+        }
+
+        @@media (max-width: 576px) {
+            .hb-btns {
+                flex-wrap: nowrap;
+                gap: 10px;
+            }
+
+            .hb-wave, .hb-give {
+                flex: 1 1 0;
+                min-width: 0;
+                height: 52px;
+                padding: 0 6px;
+                font-size: 14.5px;
+                gap: 8px;
+            }
+        }
+
+        @@media (max-width: 340px) {
+            .hb-wave, .hb-give {
+                font-size: 13.5px;
+            }
+
+                .hb-give .beat {
+                    display: none;
+                }
+        }
+
+        @@media (prefers-reduced-motion: reduce) {
+            .hb-wave .wv, .hb-give .beat {
+                animation: none;
+            }
+        }
+
+        .hb-proof {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 28px;
+            font-size: .95rem;
+        }
+
+            .hb-proof .av {
+                display: flex;
+            }
+
+                .hb-proof .av span {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 50%;
+                    border: 2px solid #fff;
+                    margin-left: -9px;
+                    display: grid;
+                    place-items: center;
+                    font: 600 .8rem var(--f-display);
+                    color: #fff;
+                }
+
+                    .hb-proof .av span:first-child {
+                        margin-left: 0;
+                    }
+
+            .hb-proof b {
+                display: block;
+                font-family: var(--f-display);
+                font-weight: 600;
+                font-size: 1rem;
+            }
+
+            .hb-proof small {
+                color: var(--muted);
+                font-size: .88rem;
+            }
+
+        .hb-card {
+            background: rgba(255, 255, 255, .72);
+            backdrop-filter: blur(6px);
+            border: 1px solid #fff;
+            border-radius: 26px;
+            padding: 14px;
+            box-shadow: 0 24px 60px rgba(143, 16, 34, .13), 0 2px 6px rgba(143, 16, 34, .06);
+            min-width: 0;
+        }
+
+        .hb-card-in {
+            background: rgba(255, 255, 255, .7);
+            border: 1px solid var(--brand-line);
+            border-radius: 18px;
+            overflow: hidden;
+        }
+
+        .hb-card-h {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 20px;
+            border-bottom: 1px solid var(--line);
+            font-size: 12.5px;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: var(--muted);
+        }
+
+            .hb-card-h b {
+                color: var(--ink);
+                font-weight: 600;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+                .hb-card-h b::before {
+                    content: "";
+                    width: 9px;
+                    height: 9px;
+                    border-radius: 50%;
+                    background: #1f9d55;
+                    box-shadow: 0 0 0 3px rgba(31, 157, 85, .2);
+                }
+
+
+
+
+
+
+
+        .hb-note {
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            margin: 4px 16px 16px;
+            padding: 14px 16px;
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, .8);
+        }
+
+            .hb-note .ni {
+                width: 40px;
+                height: 40px;
+                border-radius: 10px;
+                background: var(--brand-soft);
+                color: var(--brand);
+                display: grid;
+                place-items: center;
+                font-size: 18px;
+                flex: none;
+            }
+
+            .hb-note b {
+                display: block;
+                font-family: var(--f-display);
+                font-weight: 600;
+                font-size: 1rem;
+            }
+
+            .hb-note span {
+                color: var(--muted);
+                font-size: .92rem;
+            }
+
+
+
+        @@media (max-width: 900px) {
+            .hb-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: 32px;
+            }
+
+            .hb-rings {
+                opacity: .5;
+            }
+        }
+
+        /* Stop wide children (e.g. the chip row in the map) from stretching the whole page on phones */
+        .container.d-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        @@media (max-width: 520px) {
+            .hb-alert-in .ico {
+                display: none;
+            }
+
+            .hb-alert-in {
+                gap: 8px;
+                padding: 10px 0;
+            }
+
+                .hb-alert-in .txt {
+                    flex: 1 1 100%;
+                    font-size: 14px;
+                }
+
+            .hb-pill {
+                font-size: 11.5px;
+            }
+
+                .hb-pill span {
+                    display: none;
+                }
+
+            .hb-card-h span {
+                display: none;
+            }
+
+            .hb-card-h b {
+                white-space: nowrap;
+                letter-spacing: .04em;
+            }
+
+
+            .hb-alert .btn {
+                margin-left: 0;
+            }
+        }
+
+        /* ---------- Map + requests ---------- */
+        .req-scroll {
+            max-height: 560px;
+            overflow: auto;
+            padding-right: 4px;
+        }
+
+        @@media (min-width: 992px) {
+            .live-col {
+                display: flex;
+            }
+
+                .live-col .panel {
+                    flex: 1 1 auto;
+                    display: flex;
+                    flex-direction: column;
+                    min-height: 0;
+                }
+
+                .live-col .req-scroll {
+                    flex: 1 1 0;
+                    min-height: 0;
+                    max-height: none;
+                    align-content: start;
+                }
+        }
+
+        /* ---------- Stock compact + activity ---------- */
+        .stock-compact {
+            display: flex;
+            flex-direction: column;
+        }
+
+            .stock-compact .groups {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                flex: 1 1 auto;
+            }
+
+            .stock-compact .gtile {
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+
+        @@media (min-width: 992px) {
+            .stock-compact .groups {
+                grid-template-rows: repeat(2, 1fr);
+            }
+        }
+
+        .home-feed {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            max-height: 330px;
+            overflow: auto;
+        }
+
+            .home-feed li {
+                display: grid;
+                grid-template-columns: 10px minmax(0, 1fr) auto;
+                gap: 10px;
+                align-items: baseline;
+                padding: 9px 0;
+                border-bottom: 1px dashed var(--line);
+                font-size: 14.5px;
+            }
+
+                .home-feed li:last-child {
+                    border-bottom: 0;
+                }
+
+            .home-feed .dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                align-self: center;
+                background: var(--muted);
+            }
+
+                .home-feed .dot.request {
+                    background: var(--brand);
+                }
+
+                .home-feed .dot.ok {
+                    background: var(--ok);
+                }
+
+            .home-feed time {
+                color: var(--muted);
+                font-size: 12.5px;
+                white-space: nowrap;
+            }
+    </style>
+}
+
+<section class="hero hb">
+    @if (critical != null)
+    {
+        <div class="hb-alert">
+            <div class="container">
+                <div class="hb-alert-in">
+                    <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16v-4a4 4 0 0 1 8 0v4M3 12h1M12 3v1M20 12h1M5.6 5.6l.7 .7M18.4 5.6l-.7 .7M7 16h10a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1z" /></svg></span>
+                    <div class="txt"><b>URGENT: @critical.BloodGroup.Label() needed @(BdTime.Until(critical.NeededBy) == "overdue" ? "now" : BdTime.Until(critical.NeededBy))</b> · @critical.HospitalName · @critical.AcceptedCount of @critical.Units bag@(critical.Units > 1 ? "s" : "") confirmed</div>
+                    <a class="btn btn-sm" asp-controller="Requests" asp-action="Track" asp-route-code="@critical.TrackingCode">I can help <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="hb-rings" aria-hidden="true"><i style="width:760px;height:760px"></i><i style="width:600px;height:600px"></i><i style="width:440px;height:440px"></i><i style="width:280px;height:280px"></i></div>
+
+    <div class="container hb-grid">
+        <div class="hb-copy">
+            <div class="hb-pill"><i></i>Local blood donor network <span>· Ward 48 · Tongi</span></div>
+            <h1>One neighbourhood. <em>Countless second chances.</em></h1>
+            <p class="lede">When someone needs blood, the right people should hear about it—fast. Four Fifty ml connects local patients with nearby, eligible blood donors.</p>
+            <p class="hb-bn">আপনার এলাকার রক্তদাতারা এক জায়গায়। রক্ত দিন, জীবন বাঁচান।</p>
+            <p class="hb-tag"><i>+</i> A community-powered blood network for Ward 48</p>
+            <div class="hb-btns">
+                <a class="hb-wave" asp-controller="Requests" asp-action="Create"><svg class="wv" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 Q25 0 50 8 T100 8 T150 8 T200 8 V20 H0z" /></svg><svg class="wv b" viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 Q25 16 50 8 T100 8 T150 8 T200 8 V20 H0z" /></svg><span class="t">Request blood</span></a>
+                <a class="hb-give" asp-controller="Account" asp-action="Register"><svg class="beat" width="16" height="16" viewBox="0 0 16 16" fill="#be1a2e" aria-hidden="true"><path d="M8 14S1.5 10.2 1.5 5.8A3.3 3.3 0 0 1 8 4.6a3.3 3.3 0 0 1 6.5 1.2C14.5 10.2 8 14 8 14z" /></svg><span class="t">Become a donor</span></a>
+            </div>
+            <div class="hb-proof">
+                <div class="av" aria-hidden="true"><span style="background:#be1a2e">A</span><span style="background:#d94043">R</span><span style="background:#8f1022">S</span></div>
+                <div><b>@Model.Donors registered donors</b><small>Neighbours helping neighbours, one donation at a time.</small></div>
+            </div>
+        </div>
+
+        <div class="hb-card">
+            <div class="hb-card-in">
+                <div class="hb-card-h"><b>The power of one donation</b><span>01 / Community</span></div>
+                <partial name="_BloodFlow" />
+                <div class="hb-note" aria-live="polite">
+                    <div class="ni"><i class="bi bi-heart"></i></div>
+                    <div><b>Every drop creates a ripple.</b><span id="hbNoteS">One bag fills, then reaches a neighbour in need. Choose a blood type to see who you can help.</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="container d-grid gap-4 mt-4">
+    <div class="stats">
+        <div class="stat"><div class="v">@Model.Donors</div><div class="l">Registered donors</div><div class="s">in Ward 48</div></div>
+        <div class="stat accent"><div class="v">@Model.EligibleNow</div><div class="l">Can donate today</div><div class="s">@(Model.Donors - Model.EligibleNow) resting or paused</div></div>
+        <div class="stat"><div class="v">@Model.OpenRequests</div><div class="l">Open requests</div><div class="s">@Model.Requests.Count(r => r.Urgency == Urgency.Critical) critical</div></div>
+        <div class="stat"><div class="v">@Model.BagsLast30Days</div><div class="l">Bags donated</div><div class="s">last 30 days · @(Model.BagsLast30Days * 450) ml</div></div>
+    </div>
+
+    <!-- Map on the left, live requests on the right -->
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="panel h-100">
+                <div class="panel-h"><h2>Ward 48 donor map</h2><span class="small text-muted">Tap a block or a request</span></div>
+                <partial name="_WardMap" model="Model.Map" />
+            </div>
+        </div>
+        <div class="col-lg-6 live-col">
+            <div class="panel h-100">
+                <div class="panel-h"><h2>Live requests</h2><a asp-controller="Requests" asp-action="Index">See all</a></div>
+                @if (Model.Requests.Count == 0)
+                {
+                    <div class="empty-state">No one is waiting for blood right now.<br /><a class="btn btn-sm btn-primary mt-2" asp-controller="Requests" asp-action="Create">Post a request</a></div>
+                }
+                else
+                {
+                    <div class="req-list req-scroll">
+                        @foreach (var r in Model.Requests)
+                        {
+                            <partial name="_RequestCard" model="r" />
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Availability and activity -->
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="panel h-100 stock-compact">
+                <div class="panel-h"><h2>Blood group availability</h2><span class="small text-muted">Can give today / registered</span></div>
+                <partial name="_GroupStock" model="Model.Stock" />
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="panel h-100">
+                <div class="panel-h"><h2>Recent activity</h2><span class="small text-muted">Requests and donors who said yes</span></div>
+                @if (Model.Activity.Count == 0)
+                {
+                    <div class="empty-state">Nothing yet. The first request will show up here.</div>
+                }
+                else
+                {
+                    <ul class="home-feed">
+                        @foreach (var a in Model.Activity)
+                        {
+                            <li><span class="dot @a.Kind"></span><span>@a.Message</span><time>@BdTime.Ago(a.At)</time></li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+
+    <section>
+        <h2 class="h4 mb-3">How a request reaches donors</h2>
+        <div class="steps">
+            <div class="step"><h3>Post the request</h3><p>Choose the blood group, number of bags, hospital and how soon it's needed. No account is needed.</p></div>
+            <div class="step"><h3>Matching donors get an SMS</h3><p>Only donors whose blood is compatible and who haven't given in the last 4 months are alerted, nearest first.</p></div>
+            <div class="step"><h3>A donor says yes and calls you</h3><p>When a donor accepts, you get their number by SMS. If nobody answers in 30 minutes, more donors are alerted automatically.</p></div>
+        </div>
+    </section>
+</div>

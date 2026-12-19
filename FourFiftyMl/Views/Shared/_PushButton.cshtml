@@ -1,0 +1,50 @@
+﻿<div class="panel d-flex gap-2 align-items-center flex-wrap mb-3">
+    <i class="bi bi-bell-fill text-danger"></i>
+    <span class="flex-grow-1" id="pushText">@T["Get blood requests on this phone, even when the site is closed."]</span>
+    <button type="button" class="btn btn-sm btn-primary" id="pushOn">@T["Allow notifications"]</button>
+    <button type="button" class="btn btn-sm btn-light" id="pushTest" hidden>@T["Send test"]</button>
+    <form id="pushForm">@Html.AntiForgeryToken()</form>
+</div>
+<script>
+    (function () {
+        const tx = @Json.Serialize(new Dictionary<string, string>
+                {
+                    ["unsupported"] = T["This browser can't show notifications here. On iPhone, add the site to your Home Screen and open it from there."],
+                    ["on"] = T["Notifications are on for this device."],
+                    ["blocked"] = T["Notifications are blocked. Allow them in your browser's site settings, then reload."],
+                    ["fail"] = T["Couldn't turn on notifications. Please try again."],
+                    ["sent"] = T["Test sent. It should appear in a few seconds."],
+                    ["notsent"] = T["The test could not be delivered."]
+                });
+        const text = document.getElementById("pushText"), on = document.getElementById("pushOn"), test = document.getElementById("pushTest");
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+            on.hidden = true;
+            text.textContent = tx.unsupported;
+            return;
+        }
+        const post = (url, data) => {
+            const body = new FormData(document.getElementById("pushForm"));
+            for (const k in data) body.append(k, data[k]);
+            return fetch(url, { method: "POST", body }).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); });
+        };
+        const ready = navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready);
+
+        async function subscribe() {
+            const reg = await ready;
+            let sub = await reg.pushManager.getSubscription();
+            if (!sub) {
+                const key = await (await fetch("/Push/Key")).text();
+                const bytes = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+                sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
+            }
+            await post("/Push/Subscribe", { endpoint: sub.endpoint });
+            on.hidden = true; test.hidden = false;
+            text.textContent = tx.on;
+        }
+        const failed = () => text.textContent = Notification.permission === "denied" ? tx.blocked : tx.fail;
+
+        on.onclick = async () => (await Notification.requestPermission()) === "granted" ? subscribe().catch(failed) : failed();
+        test.onclick = () => post("/Push/Test", {}).then(n => text.textContent = n > 0 ? tx.sent : tx.notsent).catch(failed);
+        if (Notification.permission === "granted") subscribe().catch(failed);
+    })();
+</script>

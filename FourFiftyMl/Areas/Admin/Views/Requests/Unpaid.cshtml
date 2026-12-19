@@ -1,0 +1,45 @@
+﻿@model List<DonorAlert>
+@{
+    ViewData["Title"] = "Unpaid fares";
+    var perFamily = Model.GroupBy(a => a.BloodRequest!.ContactPhone).ToDictionary(g => g.Key, g => g.Count());
+}
+<p class="text-muted">Donors who donated and chose a fare that is not yet settled. The family pays the donor after the donation. Ring the family if a fare is overdue (more than 24 hours).</p>
+@if (Model.Count == 0)
+{
+    <div class="empty-state">No unpaid fares. 🎉</div>
+}
+else
+{
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Donor</th><th>Fare</th><th>Family</th><th>Due since</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var a in Model)
+                {
+                    var due = a.FareDueAt ?? a.RespondedAt ?? a.SentAt;
+                    var overdue = DateTime.UtcNow - due > TimeSpan.FromHours(24);
+                    var r = a.BloodRequest!;
+                    <tr>
+                        <td><b>@a.Donor?.FullName</b><div class="small"><a href="tel:@a.Donor?.PhoneNumber">@a.Donor?.PhoneNumber</a></div></td>
+                        <td>@a.Transport · <b>@a.FareAmount Tk</b></td>
+                        <td>
+                            @r.ContactName<div class="small">
+                            <a href="tel:@r.ContactPhone">@r.ContactPhone</a> · <a asp-action="Details" asp-route-id="@r.Id">@r.PatientName</a>
+                            @if (perFamily[r.ContactPhone] > 1)
+                            {
+                                <span class="pill p-critical">@perFamily[r.ContactPhone] unpaid</span>
+                            }
+                        </div>
+                    </td>
+                    <td>@BdTime.Ago(due) @if (overdue) {
+                        <span class="pill p-critical">Overdue</span>
+                    }
+                </td>
+                <td class="small">@(a.FamilyPaidAt != null ? "Family says paid, donor not confirmed" : a.TravelReceived ? "Donor says received, family not confirmed" : "Not paid")</td>
+                <td><form asp-action="SettleFare" method="post"><input type="hidden" name="alertId" value="@a.Id" /><button class="btn btn-sm btn-light" data-confirm="Mark this fare as settled?">Mark settled</button></form></td>
+            </tr>
+        }
+    </tbody>
+</table>
+</div>
+}

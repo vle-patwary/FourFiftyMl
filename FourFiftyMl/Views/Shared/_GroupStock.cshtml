@@ -1,0 +1,12 @@
+@model List<GroupStock>
+<div class="groups">
+    @foreach (var s in Model)
+    {
+        <a class="gtile @(s.IsLow ? "low" : "")" asp-area="" asp-controller="Donors" asp-action="Index" asp-route-group="@s.Group" asp-route-eligibleOnly="true" title="@s.Eligible of @s.Total @s.Group.Label() donors can give today">
+            <div class="g">@s.Group.Label()</div>
+            <div class="meter"><span style="width:@(s.Total == 0 ? 0 : s.Eligible * 100 / s.Total)%"></span></div>
+            <div class="n"><b>@s.Eligible</b> / @s.Total</div>
+            <div class="tag">@(s.IsLow ? "Low" : "")</div>
+        </a>
+    }
+</div>

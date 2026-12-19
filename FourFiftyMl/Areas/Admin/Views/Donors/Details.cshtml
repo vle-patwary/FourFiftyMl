@@ -1,0 +1,81 @@
+@model AdminDonorDetailsViewModel
+@{
+    var d = Model.Donor;
+    ViewData["Title"] = d.FullName;
+}
+@if (Model.TempPassword != null)
+{
+    <div class="panel" style="background:var(--ok-soft);border-color:transparent">
+        <b>New temporary password:</b> <span class="code-chip fs-5">@Model.TempPassword</span>
+        <div class="small text-muted mt-1">Give this to @d.FullName. It is shown only once. They can change it from their profile menu.</div>
+    </div>
+}
+<div class="d-flex gap-3 align-items-center flex-wrap">
+    <span class="gbadge lg">@d.BloodGroup.Label()</span>
+    <div>
+        <h2 class="h4 m-0">@d.FullName</h2>
+        <div class="d-flex gap-2 flex-wrap mt-1">
+            @if (!d.IsActive) { <span class="pill p-mute">Deactivated</span> } else { @Ui.EligPill(Model.Eligibility) }
+            @if (d.IsVerified) { <span class="pill p-info">Verified</span> }
+            @if (Model.IsAdmin) { <span class="pill p-info">Admin</span> }
+        </div>
+    </div>
+    <div class="ms-auto d-flex gap-2 flex-wrap">
+        <a class="btn btn-light" asp-action="Index">Back</a>
+        <a class="btn btn-primary" asp-action="Edit" asp-route-id="@d.Id">Edit</a>
+    </div>
+</div>
+<div class="row g-4">
+    <div class="col-lg-4 d-grid gap-4 align-content-start">
+        <div class="panel">
+            <dl class="row mb-0 small">
+                <dt class="col-5">Mobile</dt><dd class="col-7">@d.PhoneNumber</dd>
+                <dt class="col-5">Email</dt><dd class="col-7">@(d.Email ?? "–")</dd>
+                <dt class="col-5">Age / sex</dt><dd class="col-7">@d.Age · @d.Gender</dd>
+                <dt class="col-5">Weight</dt><dd class="col-7">@d.WeightKg kg</dd>
+                <dt class="col-5">Block</dt><dd class="col-7">@(d.Area?.Name ?? "–")</dd>
+                <dt class="col-5">Address</dt><dd class="col-7">@(d.Address ?? "–")</dd>
+                <dt class="col-5">Alerts</dt><dd class="col-7">@(d.IsAvailable ? "On" : "Paused")</dd>
+                <dt class="col-5">Health decl.</dt><dd class="col-7">@(d.HealthDeclaration ? "Yes" : "No")</dd>
+                <dt class="col-5">Joined</dt><dd class="col-7">@BdTime.Format(d.CreatedAt, "d MMM yyyy")</dd>
+            </dl>
+            @if (!Model.Eligibility.IsEligible) { <hr /><ul class="small mb-0 ps-3">@foreach (var x in Model.Eligibility.Reasons) { <li>@x</li> }</ul> }
+        </div>
+        <div class="panel d-grid gap-2">
+            <form asp-action="Verify" method="post"><input type="hidden" name="id" value="@d.Id" /><button class="btn btn-light w-100">@(d.IsVerified ? "Remove verification" : "Mark as verified")</button></form>
+            <form asp-action="ResetPassword" method="post"><input type="hidden" name="id" value="@d.Id" /><button class="btn btn-light w-100" data-confirm="Generate a new temporary password for this donor?">Reset password</button></form>
+            <form asp-action="ToggleAdmin" method="post"><input type="hidden" name="id" value="@d.Id" /><button class="btn btn-light w-100" data-confirm="Change admin access for this person?">@(Model.IsAdmin ? "Remove admin access" : "Make admin")</button></form>
+            <form asp-action="Toggle" method="post"><input type="hidden" name="id" value="@d.Id" /><button class="btn btn-light w-100 text-danger" data-confirm="@(d.IsActive ? "Deactivate this donor? They won't get alerts or be able to sign in." : "Reactivate this donor?")">@(d.IsActive ? "Deactivate donor" : "Reactivate donor")</button></form>
+        </div>
+    </div>
+    <div class="col-lg-8 d-grid gap-4 align-content-start">
+        <div class="panel">
+            <div class="panel-h"><h2>Donations (@Model.Donations.Count)</h2></div>
+            <form asp-action="RecordDonation" method="post" class="row g-2 mb-3 align-items-end">
+                <input type="hidden" name="donorId" value="@d.Id" />
+                <div class="col-sm-3"><label class="form-label small" for="donatedOn">Date</label><input class="form-control form-control-sm" type="date" id="donatedOn" name="donatedOn" value="@DateTime.Today.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+                <div class="col-sm-5"><label class="form-label small" for="place">Place</label><input class="form-control form-control-sm" id="place" name="place" placeholder="Hospital or blood bank" /></div>
+                <div class="col-sm-4"><button class="btn btn-sm btn-primary w-100">Record donation</button></div>
+            </form>
+            @if (Model.Donations.Count > 0)
+            {
+                <div class="table-wrap border-0"><table class="table"><thead><tr><th>Date</th><th>Place</th><th>For</th></tr></thead><tbody>
+                @foreach (var x in Model.Donations) { <tr><td>@BdTime.Format(x.DonatedOn, "d MMM yyyy")</td><td>@(x.Place ?? "–")</td><td>@(x.BloodRequest?.PatientName ?? x.Note ?? "–")</td></tr> }
+                </tbody></table></div>
+            }
+        </div>
+        <div class="panel">
+            <div class="panel-h"><h2>Alert history</h2></div>
+            @if (Model.Alerts.Count == 0) { <p class="text-muted mb-0">Never alerted.</p> }
+            else
+            {
+                <div class="table-wrap border-0"><table class="table"><thead><tr><th>Request</th><th>Sent</th><th>Distance</th><th>Reply</th></tr></thead><tbody>
+                @foreach (var a in Model.Alerts)
+                {
+                    <tr><td><a asp-controller="Requests" asp-action="Details" asp-route-id="@a.BloodRequestId">@a.BloodRequest?.BloodGroup.Label() · @a.BloodRequest?.PatientName</a></td><td>@BdTime.Ago(a.SentAt)</td><td class="tnum">@MapGeometry.Format(a.DistanceMeters)</td><td>@Ui.ResponsePill(a.Response, a.BloodRequest!.Status)</td></tr>
+                }
+                </tbody></table></div>
+            }
+        </div>
+    </div>
+</div>

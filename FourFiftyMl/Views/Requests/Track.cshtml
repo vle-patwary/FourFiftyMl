@@ -1,0 +1,354 @@
+@model TrackViewModel
+@inject SignInManager<ApplicationUser> SignInManager
+@{
+    var r = Model.Request;
+    ViewData["Title"] = T.F("{0} for {1}", r.BloodGroup.Label(), r.PatientName);
+    ViewData["Track"] = r.TrackingCode;
+    var accepted = r.AcceptedCount;
+    var open = r.Status == RequestStatus.Open;
+    var responders = r.Alerts.Where(a => a.Response is AlertResponse.Accepted or AlertResponse.Donated).ToList();
+    var myId = SignInManager.UserManager.GetUserId(User);
+    var full = open && r.AcceptedCount >= r.Units;
+    string AreaName(Area? a) => a == null ? T["Not given"] : (T.IsBn && a.NameBn != null ? a.NameBn : a.Name);
+
+    Microsoft.AspNetCore.Html.IHtmlContent TravelIcon(TravelChoice c, TransportType? t)
+    {
+        const string svg = "<svg width=\"24\" height=\"22\" viewBox=\"0 0 28 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\">";
+        return new Microsoft.AspNetCore.Html.HtmlString(c switch
+        {
+            TravelChoice.Pickup => "<i class=\"bi bi-geo-alt-fill\"></i>",
+            TravelChoice.NoFare => "<i class=\"bi bi-person-walking\"></i>",
+            _ => t switch
+            {
+                TransportType.Rickshaw => svg + "<circle cx=\"7\" cy=\"18\" r=\"4\"/><circle cx=\"23\" cy=\"18\" r=\"4\"/><path d=\"M7 18h9l4-7h3v7M3 12h10v6M3 12a8 8 0 0 1 9-8l1 8M20 11l-1-4h-3\"/></svg>",
+                TransportType.Bike => svg + "<circle cx=\"6\" cy=\"17\" r=\"4\"/><circle cx=\"22\" cy=\"17\" r=\"4\"/><path d=\"M6 17l5-7h7l4 7M11 10l3 7h3l3-5M17 10l-1-4h4M8 10h5\"/></svg>",
+                TransportType.Bus => "<i class=\"bi bi-bus-front\"></i>",
+                TransportType.CNG => "<svg width=\"30\" height=\"26\" viewBox=\"0 0 28 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.35\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"translate(28 0) scale(-1 1)\"><path d=\"M9 4h13a2 2 0 0 1 2 2v8\"/><path d=\"M6.6 4.7 10 4\"/><path d=\"M9 4 5.5 10v5.5H11\"/><path d=\"M7.2 10 8.9 6.4\"/><path d=\"M10.6 9.4l2.8 1.2M11 10l-.9 3.2\"/><path d=\"M13 14v-2.2h3V14M12.4 14h4.8\"/><path d=\"M17.2 6v8\"/><path d=\"M15 14h9v3.3M18 15.6h4.4M18.6 16.8h3.2\"/><path d=\"M10.5 17.2h5\"/><path d=\"M3.8 16.5c0-1.7 1-2.7 1.7-2.7\"/><circle cx=\"4.2\" cy=\"15\" r=\".8\"/><circle cx=\"6.5\" cy=\"19.6\" r=\"2.6\"/><circle cx=\"6.5\" cy=\"19.6\" r=\".8\"/><path d=\"M3.4 17.4a3.4 3.4 0 0 1 6.2 0\"/><circle cx=\"20.5\" cy=\"19.6\" r=\"3\"/><circle cx=\"20.5\" cy=\"19.6\" r=\"1\"/><path d=\"M17.2 17.4a4 4 0 0 1 6.6 0\"/><path d=\"M24.2 14.6v1.4\"/></g></svg>",
+                _ => "<i class=\"bi bi-car-front\"></i>"
+            }
+        });
+    }
+}
+@section Head {
+    <style>
+        .dw {
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 10px;
+        }
+
+        .dw-top {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .dw-nm {
+            flex: 1;
+            min-width: 0;
+            line-height: 1.35;
+        }
+
+        .dw-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--brand-soft);
+        }
+
+        .dw-i {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #fff;
+            color: var(--brand);
+            display: grid;
+            place-items: center;
+            font-size: 17px;
+            flex: none;
+        }
+
+        .dw-t {
+            flex: 1;
+            min-width: 150px;
+            line-height: 1.35;
+        }
+
+        .dw-tag {
+            font-size: 12px;
+            font-weight: 600;
+            padding: 2px 10px;
+            border-radius: 99px;
+            white-space: nowrap;
+        }
+
+            .dw-tag.ok {
+                background: var(--ok-soft);
+                color: var(--ok);
+            }
+
+            .dw-tag.wait {
+                background: var(--warn-soft);
+                color: var(--warn);
+            }
+    </style>
+}
+<div class="container">
+    @if (Model.IsOwnerView && open)
+    {
+        <div class="panel mt-4" style="background:var(--ok-soft);border-color:transparent">
+            <b>@T["Your request is live."]</b> @T["Save this page or the tracking code"] <span class="code-chip">@r.TrackingCode</span>. @T.F("We'll SMS you at {0} each time a donor accepts.", r.ContactPhone)
+        </div>
+    }
+    <div class="page-head track-head">
+        <span class="gbadge lg">@r.BloodGroup.Label()</span>
+        <div class="flex-grow-1">
+            @if (open && r.Urgency != Urgency.Planned)
+            {
+                <div class="alert alert-danger py-2">@T["Need help quickly?"] <a class="alert-link" href="tel:01766600539"><i class="bi bi-telephone-fill"></i> @T["Call our coordinator:"] @T.N("01766600539")</a></div>
+            }
+            <div class="eyebrow">@T["Request"] <span class="code-chip">@r.TrackingCode</span></div>
+            <h1>@r.PatientName@(r.PatientAge != null ? $", {T.N(r.PatientAge)}" : "")</h1>
+            <div class="d-flex gap-2 align-items-center flex-wrap mt-1">
+                @if (open)
+                {
+                    @Ui.UrgencyPill(r.Urgency)
+                }
+                else
+                {
+
+                    @Ui.StatusPill(r.Status)
+                }
+                <span class="text-muted">@T[r.Reason] · @T.F("posted {0}", T.Time(BdTime.Ago(r.CreatedAt)))</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mt-1">
+        <div class="col-lg-7 d-grid gap-4 align-content-start">
+            <div class="panel">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <div>
+                        <div class="eyebrow">@T["Bags confirmed"]</div>
+                        <div class="bignum"><span id="liveAccepted">@accepted</span><span class="text-muted fs-3"> / @T.N(r.Units)</span></div>
+                    </div>
+                    <div class="ms-sm-4">@Ui.Bags(r.Units, accepted)</div>
+                    <div class="ms-auto text-sm-end">
+                        <div class="eyebrow">@T["Donors alerted"]</div>
+                        <div class="fs-4 fw-semibold tnum" id="liveAlerted">@r.Alerts.Count</div>
+                    </div>
+                </div>
+                <hr />
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">@T["Hospital"]</dt>
+                    <dd class="col-sm-8">@r.HospitalName</dd>
+                    <dt class="col-sm-4">@T["Needed by"]</dt>
+                    <dd class="col-sm-8">@T.Dt(BdTime.Format(r.NeededBy)) @if (open) {
+                        <span class="text-muted">(@T.Time(BdTime.Until(r.NeededBy)))</span>
+                    }
+                </dd>
+                <dt class="col-sm-4">@T["Patient's block in Ward 48"]</dt>
+                <dd class="col-sm-8">@AreaName(r.Area)</dd>
+                <dt class="col-sm-4">@T["Contact"]</dt>
+                <dd class="col-sm-8">@r.ContactName · <span class="phone-mask">@(Model.MyAlert?.Response == AlertResponse.Accepted || User.IsInRole("Admin") ? r.ContactPhone : PhoneUtil.Mask(r.ContactPhone))</span></dd>
+                @if (!string.IsNullOrWhiteSpace(r.Note))
+                {
+                    <dt class="col-sm-4">@T["Note"]</dt>
+                    <dd class="col-sm-8">@r.Note</dd>
+                }
+                <dt class="col-sm-4">@T["Accepted groups"]</dt>
+                <dd class="col-sm-8"><div class="compat">@foreach (var g in BloodGroups.All) {
+                    <span class="@(r.BloodGroup.CanReceiveFrom().Contains(g) ? "on" : "")">@g.Label()</span>
+                }
+            </div></dd>
+        </dl>
+    </div>
+
+    <div class="panel">
+        <div class="panel-h"><h2>@T["Donors on the way"]</h2></div>
+        @if (responders.Count == 0)
+        {
+            <p class="text-muted mb-0">@T["No donor has accepted yet."] @(open ? T["Matching donors have been sent an SMS. More are alerted automatically if nobody replies within 30 minutes."] : "")</p>
+        }
+        else
+        {
+            @foreach (var a in responders)
+            {
+                var canSee = User.IsInRole("Admin") || a == Model.MyAlert || (r.RequestedByUserId != null && r.RequestedByUserId == myId);
+                <div class="dw">
+                    <div class="dw-top">
+                        <span class="gbadge sm">@a.Donor?.BloodGroup.Label()</span>
+                        <div class="dw-nm"><b>@(canSee ? a.Donor?.FullName : a.Donor?.FullName.Split(' ')[0])</b><div class="small text-muted">@T.F("{0} away · accepted {1}", T.Dist(MapGeometry.Format(a.DistanceMeters)), T.Time(BdTime.Ago(a.RespondedAt ?? a.SentAt)))@(a.Response == AlertResponse.Accepted && !open && a.FareDueAt != null ? " · " + T["came, wasn't needed"] : "")</div></div>
+                        @Ui.ResponsePill(a.Response, r.Status)
+                    </div>
+                    @if (a.Travel != TravelChoice.NotChosen)
+                    {
+                        <div class="dw-chip">
+                            <span class="dw-i">@TravelIcon(a.Travel, a.Transport)</span>
+                            <span class="dw-t">
+                                @if (a.Travel == TravelChoice.Fare)
+                                {
+                                    <b>@T.F("{0} fare · {1} Tk", T[a.Transport.ToString()!], a.FareAmount)</b><div class="small text-muted">@T.F("{0} going + {0} back, paid by the family after the donation", a.FareAmount / 2)</div>
+                                }
+                                else if (a.Travel == TravelChoice.Pickup)
+                                {
+                                    <b>@T["Needs pickup"]</b><div class="small text-muted">@(canSee ? (string.IsNullOrWhiteSpace(a.PickupPoint) ? T["Pickup point not given"] : T.F("From {0}", a.PickupPoint)) : T["Pickup point is shared with the family"])</div>
+                                }
+                                else
+                                {
+                                    <b>@T["Coming on their own"]</b><div class="small text-muted">@T["No fare needed"]</div>
+                                }
+                            </span>
+                            @if (a.Travel == TravelChoice.Fare)
+                            {
+                                var (tag, cls) = a.FarePaid ? ("Fare paid", "ok")
+                                    : a.FamilyPaidAt != null ? ("Paid · donor to confirm", "wait")
+                                    : a.TravelReceived ? ("Donor says received · family to confirm", "wait")
+                                    : a.FareDueAt != null ? ("Fare due", "wait") : ("Due after donation", "wait");
+                                <span class="dw-tag @cls">@T[tag]</span>
+                            }
+                            else if (a.Travel == TravelChoice.Pickup)
+                            {
+                                <span class="dw-tag wait">@T["Pickup needed"]</span>
+                            }
+                            else
+                            {
+                                <span class="dw-tag ok">@T["Free"]</span>
+                            }
+                        </div>
+                        @if (a.Travel == TravelChoice.Fare && a.FareDueAt != null && a.FamilyPaidAt == null)
+                        {
+                            <form asp-action="MarkPaid" method="post" class="d-flex gap-2 flex-wrap mt-2">
+                                <input type="hidden" name="code" value="@r.TrackingCode" />
+                                <input type="hidden" name="alertId" value="@a.Id" />
+                                <input class="form-control form-control-sm" style="max-width:200px" name="phone" placeholder="@T["Family phone to confirm"]" inputmode="numeric" required />
+                                <button class="btn btn-sm btn-primary">@T["I paid the fare"]</button>
+                            </form>
+                        }
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<div class="col-lg-5 d-grid gap-4 align-content-start">
+    @if (open)
+    {
+        <div class="panel" style="border-color:var(--brand-line)">
+            <h2 class="h5">@T["Can you donate?"]</h2>
+            @if (!SignInManager.IsSignedIn(User))
+            {
+                <p class="text-muted">@T["Sign in as a donor to accept this request. Your number is shared with the family only after you accept."]</p>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a class="btn btn-primary" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Context.Request.Path">@T["Sign in to accept"]</a>
+                    <a class="btn btn-light" asp-controller="Account" asp-action="Register">@T["Register as donor"]</a>
+                </div>
+            }
+            else if (Model.MyAlert != null)
+            {
+                @if (Model.MyAlert.Response == AlertResponse.Pending && full)
+                {
+                    <p class="mb-0">Enough donors have already confirmed for this request. Thank you for offering. You can still help by sharing it.</p>
+                }
+                else if (Model.MyAlert.Response == AlertResponse.Pending)
+                {
+                    <p>@T.F("You were alerted for this request ({0} from you).", T.Dist(MapGeometry.Format(Model.MyAlert.DistanceMeters)))</p>
+                    <form asp-action="Respond" method="post" class="d-flex gap-2 flex-wrap">
+                        <input type="hidden" name="code" value="@r.TrackingCode" />
+                        <partial name="_TravelChoice" model="r" />
+                        <button class="btn btn-primary" name="accept" value="true">I can donate</button>
+                        <button class="btn btn-light" name="accept" value="false">Can't today</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="mb-0">
+                        @T["You replied:"] @Ui.ResponsePill(Model.MyAlert.Response, r.Status)
+                        @if (Model.MyAlert.Response == AlertResponse.Accepted)
+                        {
+                            <br /><span class="text-muted">@T.F("Call {0} on {1} and go to the hospital.", r.ContactName, r.ContactPhone)</span>
+                        }
+                    </p>
+                }
+            }
+            else if (Model.CanVolunteer && full)
+            {
+                <p class="mb-0">Enough donors have already confirmed for this request. Thank you for offering. You can still help by sharing it.</p>
+            }
+            else if (Model.CanVolunteer)
+            {
+                <p>@T["Your blood group matches and you're eligible today."]</p>
+                <form asp-action="Respond" method="post">
+                    <input type="hidden" name="code" value="@r.TrackingCode" />
+                    <partial name="_TravelChoice" model="r" />
+                    <button class="btn btn-primary" name="accept" value="true">I can donate</button>
+                </form>
+            }
+            else
+            {
+                <p class="text-muted mb-0">@Model.VolunteerBlockedReason @T["You can still help by sharing this request."]</p>
+            }
+        </div>
+    }
+
+    <div class="panel">
+        <h2 class="h5">@T["Share this request"]</h2>
+        <textarea id="shareText" class="form-control mb-2" rows="7" readonly>@Model.ShareText</textarea>
+        <button class="btn btn-light" type="button" data-copy="#shareText"><i class="bi bi-clipboard"></i> @T["Copy text"]</button>
+        <a class="btn btn-light" target="_blank" rel="noopener" href="https://wa.me/?text=@Uri.EscapeDataString(Model.ShareText)"><i class="bi bi-whatsapp"></i> @T["WhatsApp"]</a>
+    </div>
+
+    @if (open)
+    {
+        <details class="panel">
+            <summary class="fw-semibold">@T["Is this your request? Close it"]</summary>
+            <form asp-action="Close" method="post" class="d-grid gap-2 mt-3">
+                <input type="hidden" name="code" value="@r.TrackingCode" />
+                <label class="form-label" for="closePhone">@T["Confirm the contact phone number"]</label>
+                <input class="form-control" id="closePhone" name="phone" placeholder="01XXXXXXXXX" inputmode="numeric" required />
+                @if (responders.Count > 0)
+                {
+                    <div class="form-label mb-0">@T["What happened with each donor?"]</div>
+                    @foreach (var a in responders.Where(a => a.Response == AlertResponse.Accepted))
+                    {
+                        <div class="border rounded p-2">
+                            <b>@a.Donor?.FullName</b>
+                            <label class="form-check mb-0"><input class="form-check-input" type="radio" name="status[@a.Id]" value="gave" /> @T["Gave blood"]</label>
+                            @if (a.Travel == TravelChoice.Fare)
+                            {
+                                <label class="form-check mb-0"><input class="form-check-input" type="radio" name="status[@a.Id]" value="came" /> @T["Came but wasn't needed (fare still due)"]</label>
+                            }
+                            <label class="form-check mb-0"><input class="form-check-input" type="radio" name="status[@a.Id]" value="no" checked /> @T["Didn't come"]</label>
+                        </div>
+                    }
+                }
+                <div class="d-flex gap-2 flex-wrap">
+                    <button class="btn btn-success" name="outcome" value="fulfilled">@T["Blood received"]</button>
+                    <button class="btn btn-light" name="outcome" value="cancel" data-confirm="@T["Cancel this request? Donors who accepted will get an SMS."]">@T["No longer needed"]</button>
+                </div>
+            </form>
+        </details>
+    }
+</div>
+</div>
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("ff:request", e => {
+            const d = e.detail;
+            if (d.code !== "@r.TrackingCode") return;
+            const prev = parseInt(document.getElementById("liveAccepted").textContent, 10);
+            document.getElementById("liveAccepted").textContent = d.accepted;
+            document.getElementById("liveAlerted").textContent = d.alerted;
+            if (d.accepted > prev) { ffToast(@Json.Serialize(T["A donor just accepted. Refreshing…"])); setTimeout(() => location.reload(), 1500); }
+            if (d.status !== "Open") setTimeout(() => location.reload(), 800);
+        });
+    </script>
+}

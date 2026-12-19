@@ -1,0 +1,161 @@
+@model AdminRequestDetailsViewModel
+@{
+    var r = Model.Request;
+    ViewData["Title"] = $"{r.BloodGroup.Label()} · {r.PatientName}";
+    var open = r.Status == RequestStatus.Open;
+    var accepted = r.Alerts.Where(a => a.Response == AlertResponse.Accepted).ToList();
+}
+<div class="d-flex gap-3 align-items-center flex-wrap">
+    <span class="gbadge lg">@r.BloodGroup.Label()</span>
+    <div>
+        <div class="d-flex gap-2 align-items-center flex-wrap"><span class="code-chip">@r.TrackingCode</span> @if (open) {
+            @Ui.UrgencyPill(r.Urgency)
+        } else
+        {
+
+            @Ui.StatusPill(r.Status)
+        }
+    </div>
+    <div class="text-muted mt-1">@r.Reason · posted @BdTime.Ago(r.CreatedAt) · <a asp-area="" asp-controller="Requests" asp-action="Track" asp-route-code="@r.TrackingCode" target="_blank">Public page</a></div>
+</div>
+<a class="btn btn-light ms-auto" asp-action="Index">Back</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5 d-grid gap-4 align-content-start">
+        <div class="panel">
+            <dl class="row mb-0">
+                <dt class="col-5">Patient</dt>
+                <dd class="col-7">@r.PatientName@(r.PatientAge != null ? $", {r.PatientAge}" : "")</dd>
+                <dt class="col-5">Bags</dt>
+                <dd class="col-7">@r.AcceptedCount confirmed of @r.Units</dd>
+                <dt class="col-5">Hospital</dt>
+                <dd class="col-7">@r.HospitalName</dd>
+                <dt class="col-5">Block</dt>
+                <dd class="col-7">@(r.Area?.Name ?? "–")</dd>
+                <dt class="col-5">Needed by</dt>
+                <dd class="col-7">@BdTime.Format(r.NeededBy) @if (open) {
+                    <span class="text-muted">(@BdTime.Until(r.NeededBy))</span>
+                }
+            </dd>
+            <dt class="col-5">Contact</dt>
+            <dd class="col-7">@r.ContactName<br /><b>@r.ContactPhone</b></dd>
+            @if (!string.IsNullOrWhiteSpace(r.Note))
+            {
+                <dt class="col-5">Note</dt>
+                <dd class="col-7">@r.Note</dd>
+            }
+        </dl>
+    </div>
+    @if (open)
+    {
+        <div class="panel d-grid gap-3">
+            <h2 class="h6 m-0">Actions</h2>
+            <form asp-action="SetUrgency" method="post" class="d-flex gap-2">
+                <input type="hidden" name="id" value="@r.Id" />
+                <select class="form-select" name="urgency" asp-items="Html.GetEnumSelectList<Urgency>()" aria-label="Urgency"></select>
+                <button class="btn btn-light">Set</button>
+            </form>
+            <form asp-action="AlertMore" method="post" class="d-flex gap-2 align-items-center">
+                <input type="hidden" name="id" value="@r.Id" />
+                <input class="form-control" style="max-width:80px" type="number" name="count" value="5" min="1" max="50" aria-label="How many" />
+                <button class="btn btn-primary" @(Model.NotYetAlerted.Count == 0 ? "disabled" : "")>Alert more donors</button>
+                <span class="small text-muted">@Model.NotYetAlerted.Count left</span>
+            </form>
+            <form asp-action="Cancel" method="post">
+                <input type="hidden" name="id" value="@r.Id" />
+                <button class="btn btn-light text-danger" data-confirm="Cancel this request? Donors who accepted will get an SMS.">Cancel request</button>
+            </form>
+        </div>
+    }
+    <div class="panel">
+        <h2 class="h6">Share text</h2>
+        <textarea id="shareText" class="form-control mb-2" rows="7" readonly>@Model.ShareText</textarea>
+        <button type="button" class="btn btn-light btn-sm" data-copy="#shareText"><i class="bi bi-clipboard"></i> Copy</button>
+    </div>
+</div>
+
+<div class="col-lg-7 d-grid gap-4 align-content-start">
+    <form id="releaseForm" asp-action="ReleaseAlert" method="post"></form>
+    <form id="waForm" asp-action="WhatsApp" method="post" target="_blank"></form>
+    <form asp-action="Fulfil" method="post" class="panel">
+        <input type="hidden" name="id" value="@r.Id" />
+        <div class="panel-h">
+            <h2>Alerted donors <span class="text-muted fs-6">(@r.Alerts.Count)</span></h2>
+            @if (open)
+            {
+                <button class="btn btn-success btn-sm" data-confirm="Mark fulfilled? Ticked donors are recorded as having donated.">Mark fulfilled</button>
+            }
+        </div>
+        @if (open && accepted.Count > 0)
+        {
+            <p class="small text-muted">Tick <b>Gave blood</b> for donors who donated: they start a 120-day rest and get a thank-you SMS. Tick <b>Came, not needed</b> for fare donors who turned up but were not used: their fare is still due. Use <b>Release</b> if a donor who said yes is not coming.</p>
+        }
+        <div class="table-wrap border-0">
+            <table class="table">
+                <thead><tr>@if (open) {
+                    <th>Gave blood</th><th>Came, not needed</th>
+                }
+                <th>Donor</th><th>Block</th><th>Distance</th><th>Reply</th><th>Phone</th><th>Travel</th><th>WhatsApp</th></tr></thead>
+                <tbody>
+                    @if (r.Alerts.Count == 0)
+                    {
+                        <tr><td colspan="9" class="empty-state">No donors alerted. @(open ? "No eligible match was found." : "")</td></tr>
+                    }
+                    @foreach (var a in r.Alerts.OrderBy(a => a.Response == AlertResponse.Pending).ThenBy(a => a.DistanceMeters))
+                    {
+                        <tr>
+                            @if (open)
+                            {
+                                <td>@if (a.Response == AlertResponse.Accepted) {
+                                    <input class="form-check-input" type="checkbox" name="donated" value="@a.DonorId" checked aria-label="Gave blood" />
+                                }
+                            </td>
+                            <td>@if (a.Response == AlertResponse.Accepted && a.Travel == TravelChoice.Fare) {
+                                <input class="form-check-input" type="checkbox" name="came" value="@a.Id" aria-label="Came, not needed" />
+                            }
+                        </td>
+                    }
+                    <td><div class="who"><span class="gbadge sm">@a.Donor?.BloodGroup.Label()</span><b><a asp-controller="Donors" asp-action="Details" asp-route-id="@a.DonorId" class="text-body">@a.Donor?.FullName</a></b></div></td>
+                    <td>@a.Donor?.Area?.Name</td>
+                    <td class="tnum">@MapGeometry.Format(a.DistanceMeters)</td>
+                    <td>@Ui.ResponsePill(a.Response, r.Status)</td>
+                    <td class="phone-mask">@a.Donor?.PhoneNumber</td>
+                    <td>@a.TravelText @a.PickupPoint @(a.TravelReceived ? "(received)" : "")</td>
+                    <td>
+                        @if (open && a.Response == AlertResponse.Pending)
+                        {
+                            <button type="submit" form="waForm" name="alertId" value="@a.Id" class="btn btn-sm btn-success text-nowrap wa-btn"><i class="bi bi-whatsapp"></i> WhatsApp</button>
+                        }
+                        @if (open && a.Response == AlertResponse.Accepted)
+                        {
+                            <button type="submit" form="releaseForm" name="alertId" value="@a.Id" class="btn btn-sm btn-light" data-confirm="Release this donor? Others will be able to accept.">Release</button>
+                        }
+                        <div class="small text-muted">@(a.WhatsAppSentAt is DateTime w ? "Opened " + BdTime.Format(w, "d MMM, h:mm tt") : "")</div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+</form>
+        @if (open && Model.NotYetAlerted.Count > 0)
+{
+    <div class="panel">
+        <div class="panel-h"><h2>Next in line</h2><span class="small text-muted">eligible, not yet alerted</span></div>
+        <ul class="mini-list">
+            @foreach (var m in Model.NotYetAlerted.Take(6))
+            {
+                <li><span class="gbadge sm">@m.Donor.BloodGroup.Label()</span><span class="grow"><b>@m.Donor.FullName</b><span class="text-muted">@m.Donor.Area?.Name</span></span><span class="tnum text-muted">@MapGeometry.Format(m.DistanceMeters)</span></li>
+            }
+        </ul>
+    </div>
+}
+</div>
+</div>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll(".wa-btn").forEach(b => b.addEventListener("click", () => b.nextElementSibling.textContent = "Opened just now"));
+    </script>
+}

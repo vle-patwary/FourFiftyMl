@@ -1,0 +1,10 @@
+@model string
+@{ ViewData["Title"] = "Something went wrong"; }
+<div class="container auth-wrap text-center">
+    <div class="panel">
+        <h1 class="h3">Something went wrong</h1>
+        <p class="text-muted">Please try again. If it keeps happening, tell the ward coordinator and quote this reference:</p>
+        <code>@Model</code>
+        <div class="mt-3"><a class="btn btn-primary" asp-area="" asp-controller="Home" asp-action="Index">Go to home page</a></div>
+    </div>
+</div>

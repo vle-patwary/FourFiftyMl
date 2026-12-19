@@ -1,0 +1,708 @@
+@model WardMapModel
+@{
+    var uid = Guid.NewGuid().ToString("N")[..6];
+    var data = new
+    {
+        mpu = MapGeometry.MetresPerUnit,
+        polygon = MapGeometry.WardPolygon,
+        areas = Model.Pins.Select(p => new
+        {
+            id = p.Area.Id,
+            name = p.Area.Name,
+            x = p.Area.MapX,
+            y = p.Area.MapY,
+            total = p.Total,
+            eligible = p.Eligible,
+            byGroup = p.ByGroup,
+            url = Model.Linkable ? Url.Action("Index", "Donors", new { area = "", areaId = p.Area.Id }) : null
+        }),
+        requests = Model.Pins.SelectMany(p => p.OpenRequests.Select(r => new
+        {
+            id = r.Id,
+            group = r.BloodGroup.SmsLabel(),
+            name = r.PatientName,
+            urgency = r.Urgency.ToString(),
+            hospital = r.HospitalName,
+            areaId = p.Area.Id,
+            url = Url.Action("Track", "Requests", new { area = "", code = r.TrackingCode })
+        }))
+    };
+    var json = System.Text.Json.JsonSerializer.Serialize(data);
+}
+
+<style>
+    .wm {
+        --wm-land: #f4eff0;
+        --wm-road: #e6dde0;
+        --wm-ward: #fbe0e4;
+    }
+
+    .wm-chips {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 2px 0 12px;
+        scrollbar-width: none;
+    }
+
+        .wm-chips::-webkit-scrollbar {
+            display: none;
+        }
+
+    .wm-chip {
+        flex: none;
+        font: 600 13px var(--f-display);
+        padding: 5px 12px;
+        border-radius: 99px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+        transition: .15s;
+    }
+
+        .wm-chip:hover {
+            border-color: var(--brand-line);
+        }
+
+        .wm-chip[aria-pressed="true"] {
+            background: var(--brand);
+            border-color: var(--brand);
+            color: #fff;
+        }
+
+        .wm-chip:focus-visible, .wm-go:focus-visible {
+            outline: 2px solid var(--brand);
+            outline-offset: 2px;
+        }
+
+    .wm-pin:focus, .wm-rq:focus {
+        outline: none;
+    }
+
+    .wm-pin:focus-visible .wm-disc {
+        stroke-width: 4;
+    }
+
+    .wm-rq:focus-visible .core {
+        stroke: var(--brand-dark);
+        stroke-width: 3;
+    }
+
+    .wm-box {
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--wm-land);
+        border: 1px solid var(--line);
+    }
+
+        .wm-box svg {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
+
+    .wm-badge, .wm-live {
+        position: absolute;
+        top: 10px;
+        font-size: 12px;
+        background: rgba(255, 255, 255, .88);
+        backdrop-filter: blur(4px);
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 3px 11px;
+    }
+
+    .wm-badge {
+        left: 10px;
+        color: var(--muted);
+    }
+
+        .wm-badge b {
+            color: var(--brand);
+            font-weight: 600;
+        }
+
+    .wm-live {
+        right: 10px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-weight: 600;
+    }
+
+        .wm-live i {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--ok);
+            animation: wm-blink 1.6s infinite;
+        }
+
+    @@keyframes wm-blink {
+        50% {
+            opacity: .3;
+        }
+    }
+
+    .wm-road {
+        stroke: var(--wm-road);
+        stroke-width: 3;
+        fill: none;
+    }
+
+    .wm-ward {
+        fill: var(--wm-ward);
+        stroke: var(--brand);
+        stroke-width: 2.5;
+        stroke-linejoin: round;
+    }
+
+    .wm-rail {
+        stroke: var(--muted);
+        stroke-width: 1.6;
+        fill: none;
+        opacity: .6;
+    }
+
+    .wm-sleepers {
+        stroke: var(--muted);
+        stroke-width: 8;
+        stroke-dasharray: 1.6 9;
+        fill: none;
+        opacity: .45;
+    }
+
+    .wm-rail-t {
+        font: 11px var(--f-body);
+        fill: var(--muted);
+        opacity: .8;
+    }
+
+    .wm-glow {
+        transition: r .5s, opacity .4s;
+    }
+
+    .wm-pin {
+        cursor: pointer;
+        transition: opacity .25s;
+    }
+
+        .wm-pin .wm-disc {
+            fill: var(--surface);
+            stroke: var(--brand);
+            stroke-width: 2;
+            transition: .2s;
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        .wm-pin:hover .wm-disc, .wm-pin.sel .wm-disc {
+            transform: scale(1.12);
+            stroke-width: 3;
+        }
+
+        .wm-pin.sel .wm-disc {
+            fill: var(--brand);
+        }
+
+        .wm-pin.sel .wm-num {
+            fill: #fff;
+        }
+
+    .wm-num {
+        font: 600 15px var(--f-display);
+        fill: var(--brand);
+        text-anchor: middle;
+        pointer-events: none;
+    }
+
+    .wm-nm {
+        font: 600 12.5px var(--f-body);
+        fill: var(--ink);
+        text-anchor: middle;
+        paint-order: stroke;
+        stroke: #fff;
+        stroke-width: 4px;
+        stroke-linejoin: round;
+        pointer-events: none;
+    }
+
+    .wm-pin.dim {
+        opacity: .32;
+    }
+
+        .wm-pin.dim .wm-glow {
+            opacity: 0;
+        }
+
+    .wm-rq {
+        cursor: pointer;
+    }
+
+        .wm-rq .core {
+            fill: var(--brand);
+            stroke: #fff;
+            stroke-width: 2;
+            transform-box: fill-box;
+            transform-origin: center;
+            transition: transform .2s;
+        }
+
+        .wm-rq:hover .core, .wm-rq.sel .core {
+            transform: scale(1.25);
+        }
+
+        .wm-rq .rp {
+            fill: none;
+            stroke: var(--brand);
+            stroke-width: 2;
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: wm-rp 2.4s ease-out infinite;
+        }
+
+            .wm-rq .rp.b {
+                animation-delay: 1.2s;
+            }
+
+    @@keyframes wm-rp {
+        0% {
+            transform: scale(.8);
+            opacity: .7;
+        }
+
+        100% {
+            transform: scale(3);
+            opacity: 0;
+        }
+    }
+
+    .wm-rq text {
+        font: 700 8.5px var(--f-body);
+        fill: #fff;
+        text-anchor: middle;
+        pointer-events: none;
+    }
+
+    .wm-reach {
+        stroke: var(--brand);
+        stroke-width: 2;
+        stroke-dasharray: 6 5;
+        fill: none;
+        stroke-linecap: round;
+        opacity: .75;
+    }
+
+    .wm-rl {
+        font: 600 11px var(--f-body);
+        fill: var(--brand-dark);
+        text-anchor: middle;
+        paint-order: stroke;
+        stroke: #fff;
+        stroke-width: 4px;
+        stroke-linejoin: round;
+    }
+
+    .wm-reachring {
+        fill: var(--brand);
+        fill-opacity: .06;
+        stroke: var(--brand);
+        stroke-opacity: .35;
+        stroke-width: 1.5;
+        stroke-dasharray: 4 5;
+    }
+
+    .wm-tip {
+        position: absolute;
+        pointer-events: none;
+        background: var(--ink);
+        color: #fff;
+        font-size: 12.5px;
+        padding: 5px 10px;
+        border-radius: 8px;
+        transform: translate(-50%, -100%);
+        white-space: nowrap;
+        opacity: 0;
+        transition: opacity .12s;
+        z-index: 3;
+    }
+
+        .wm-tip.on {
+            opacity: 1;
+        }
+
+    .wm-zoom {
+        position: absolute;
+        right: 10px;
+        bottom: 10px;
+        display: grid;
+        gap: 4px;
+    }
+
+        .wm-zoom button {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: var(--surface);
+            color: var(--ink);
+            font: 600 16px var(--f-display);
+            cursor: pointer;
+        }
+
+            .wm-zoom button:hover {
+                border-color: var(--brand-line);
+                color: var(--brand);
+            }
+
+    .wm-detail {
+        margin-top: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+        min-height: 132px;
+    }
+
+        .wm-detail h3 {
+            font: 600 16px var(--f-display);
+            margin: 0 0 2px;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .wm-detail .sub {
+            color: var(--muted);
+            font-size: 13.5px;
+            margin: 0 0 10px;
+        }
+
+    .wm-tag {
+        font: 500 12px var(--f-body);
+        padding: 1px 9px;
+        border-radius: 99px;
+        background: var(--brand-soft);
+        color: var(--brand);
+    }
+
+    .wm-groups {
+        display: grid;
+        grid-template-columns: repeat(8, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .wm-g {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        text-align: center;
+        padding: 5px 0 4px;
+        font-size: 12px;
+        color: var(--muted);
+        transition: .2s;
+    }
+
+        .wm-g b {
+            display: block;
+            font: 600 14px var(--f-display);
+            color: var(--ink);
+        }
+
+        .wm-g.hot {
+            border-color: var(--brand-line);
+            background: var(--brand-soft);
+        }
+
+            .wm-g.hot b {
+                color: var(--brand);
+            }
+
+        .wm-g.zero b {
+            color: var(--muted);
+            opacity: .5;
+        }
+
+    .wm-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 12px;
+    }
+
+        .wm-row span {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+    .wm-go {
+        font: 600 13.5px var(--f-body);
+        padding: 5px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--brand);
+        background: var(--brand);
+        color: #fff;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+        .wm-go:hover {
+            background: var(--brand-dark);
+            border-color: var(--brand-dark);
+            color: #fff;
+        }
+
+    .wm-legend {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-top: 12px;
+    }
+
+        .wm-legend i {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+            vertical-align: -1px;
+        }
+
+    @@media (max-width: 520px) {
+        .wm-groups {
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+    }
+
+    @@media (prefers-reduced-motion: reduce) {
+        .wm-rq .rp, .wm-live i {
+            animation: none;
+        }
+
+        .wm-train {
+            display: none;
+        }
+    }
+</style>
+
+<div class="wm" id="wm-@uid">
+    <div class="wm-chips" role="group" aria-label="Filter donors by blood group"></div>
+    <div class="wm-box">
+        <div class="wm-badge"><b>Ward 48</b> · 2.40 km² · ~72,800 people</div>
+        <div class="wm-live"><i></i>Live</div>
+        <svg viewBox="300 180 740 730" role="img" aria-label="Map of Ward 48 showing eligible donors in each block and open blood requests"></svg>
+        <div class="wm-zoom"><button type="button" class="zin" aria-label="Zoom in">+</button><button type="button" class="zout" aria-label="Zoom out">&minus;</button></div>
+        <div class="wm-tip"></div>
+    </div>
+    <div class="wm-detail" aria-live="polite"></div>
+    <div class="wm-legend">
+        <span><i style="background:#fff;border:2px solid var(--brand)"></i>Donors who can give today</span>
+        <span><i style="background:var(--brand)"></i>Open request</span>
+        <span><i style="background:var(--brand);opacity:.25"></i>Denser = more donors</span>
+    </div>
+</div>
+<script type="application/json" id="wm-data-@uid">@Html.Raw(json)</script>
+
+<script>
+    (function () {
+        "use strict";
+        var root = document.getElementById('wm-@uid');
+        if (!root) return;
+        var D = JSON.parse(document.getElementById('wm-data-@uid').textContent);
+        var UID = '@uid';
+        var MPU = D.mpu;
+        var RECEIVE = { 'O-': ['O-'], 'O+': ['O+', 'O-'], 'A-': ['A-', 'O-'], 'A+': ['A+', 'A-', 'O+', 'O-'], 'B-': ['B-', 'O-'], 'B+': ['B+', 'B-', 'O+', 'O-'], 'AB-': ['AB-', 'A-', 'B-', 'O-'], 'AB+': ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] };
+        var GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+        var AREAS = D.areas, REQS = D.requests;
+        var NS = 'http://www.w3.org/2000/svg';
+        var svg = root.querySelector('svg'), box = root.querySelector('.wm-box'), tipEl = root.querySelector('.wm-tip'),
+            detailEl = root.querySelector('.wm-detail'), chipsEl = root.querySelector('.wm-chips');
+        function L(g) { return g.replace('-', '−'); }
+        function el(n, a, p, t) { var e = document.createElementNS(NS, n); for (var k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; (p || svg).appendChild(e); return e; }
+        var byId = {}; AREAS.forEach(function (a) { byId[a.id] = a; });
+        function cnt(a, f) { return f === 'All' ? a.eligible : (a.byGroup[f] || 0); }
+        var filter = 'All', sel = null;
+        var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // ----- base map -----
+        var defs = el('defs', {});
+        var rg = el('radialGradient', { id: 'wmgl-' + UID }, defs);
+        el('stop', { offset: '0', 'stop-color': '#be1a2e', 'stop-opacity': '.38' }, rg);
+        el('stop', { offset: '1', 'stop-color': '#be1a2e', 'stop-opacity': '0' }, rg);
+        var roads = el('g', {});
+        ['M300 520 Q520 470 700 520 T1040 560', 'M300 700 Q480 690 640 640 T1040 600', 'M420 180 L470 910', 'M300 340 L1040 300', 'M560 180 Q600 500 520 910', 'M900 180 Q880 500 980 910']
+            .forEach(function (d) { el('path', { d: d, 'class': 'wm-road' }, roads); });
+        el('polygon', { points: D.polygon, 'class': 'wm-ward' });
+        el('path', { id: 'wmrail-' + UID, d: 'M808 180 L738 910', 'class': 'wm-rail' });
+        el('path', { d: 'M808 180 L738 910', 'class': 'wm-sleepers' });
+        el('text', { 'class': 'wm-rail-t', transform: 'translate(770 470) rotate(-84)' }, null, 'Dhaka–Chattogram rail line');
+
+        // one train, one direction
+        (function () {
+            var g = el('g', { 'class': 'wm-train' }), body = 'var(--brand)', halo = '#fff';
+            for (var i = 0; i < 3; i++) {
+                var x0 = -26 - (i + 1) * 25;
+                el('rect', { x: x0, y: -5, width: 23, height: 10, rx: 3, fill: body, stroke: halo, 'stroke-width': 1.5 }, g);
+                for (var w = 0; w < 4; w++) el('rect', { x: x0 + 3 + w * 5, y: -2.2, width: 3, height: 4.4, rx: 1, fill: '#fff', opacity: .9 }, g);
+            }
+            el('path', { d: 'M-24 -5 H8 Q17 -5 21 0 Q17 5 8 5 H-24 Z', fill: body, stroke: halo, 'stroke-width': 1.5 }, g);
+            el('rect', { x: -3, y: -3, width: 7, height: 6, rx: 1.5, fill: '#fff', opacity: .9 }, g);
+            el('rect', { x: -18, y: -1.4, width: 11, height: 2.8, rx: 1.4, fill: '#fff', opacity: .35 }, g);
+            el('circle', { cx: 20, cy: 0, r: 6, fill: '#ffd966', opacity: .35 }, g);
+            el('circle', { cx: 19.5, cy: 0, r: 1.8, fill: '#ffd966' }, g);
+            var am = document.createElementNS(NS, 'animateMotion');
+            am.setAttribute('dur', '22s'); am.setAttribute('begin', '-6s'); am.setAttribute('repeatCount', 'indefinite'); am.setAttribute('rotate', 'auto');
+            var mp = document.createElementNS(NS, 'mpath');
+            mp.setAttributeNS('http://www.w3.org/1999/xlink', 'href', '#wmrail-' + UID); mp.setAttribute('href', '#wmrail-' + UID);
+            am.appendChild(mp); g.appendChild(am);
+        })();
+
+        var layerReach = el('g', {}), layerPins = el('g', {}), layerReq = el('g', {});
+
+        function radius(n) { return 15 + Math.min(n, 9) * 1.7; }
+        var pins = {};
+        AREAS.forEach(function (a) {
+            var g = el('g', { 'class': 'wm-pin', tabindex: 0, role: 'button' }, layerPins);
+            var glow = el('circle', { 'class': 'wm-glow', cx: a.x, cy: a.y, r: 60, fill: 'url(#wmgl-' + UID + ')' }, g);
+            var disc = el('circle', { 'class': 'wm-disc', cx: a.x, cy: a.y, r: 20 }, g);
+            var num = el('text', { 'class': 'wm-num', x: a.x, y: a.y + 5.5 }, g, '0');
+            var nm = el('text', { 'class': 'wm-nm', x: a.x, y: a.y + 40 }, g, a.name);
+            pins[a.id] = { g: g, glow: glow, disc: disc, num: num, nm: nm, shown: 0 };
+            g.addEventListener('click', function (e) { e.stopPropagation(); select({ t: 'a', id: a.id }); });
+            g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ t: 'a', id: a.id }); } });
+            g.addEventListener('mouseenter', function () { tip(a.x, a.y - radius(cnt(a, filter)) - 8, a.name + ' · ' + cnt(a, filter) + ' can give'); });
+            g.addEventListener('mouseleave', untip);
+        });
+
+        var reqEls = {}, slot = {};
+        REQS.forEach(function (r) {
+            var a = byId[r.areaId]; if (!a) return;
+            var k = slot[a.id] || 0; slot[a.id] = k + 1;
+            var x = a.x + 30 + k * 16, y = a.y - 30 - k * 8; r.x = x; r.y = y;
+            var g = el('g', { 'class': 'wm-rq', tabindex: 0, role: 'button', 'aria-label': 'Open request ' + L(r.group) + ' for ' + r.name }, layerReq);
+            el('circle', { 'class': 'rp', cx: x, cy: y, r: 10 }, g); el('circle', { 'class': 'rp b', cx: x, cy: y, r: 10 }, g);
+            el('circle', { 'class': 'core', cx: x, cy: y, r: 11 }, g); el('text', { x: x, y: y + 3.2 }, g, L(r.group));
+            reqEls[r.id] = g;
+            g.addEventListener('click', function (e) { e.stopPropagation(); select({ t: 'r', id: r.id }); });
+            g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ t: 'r', id: r.id }); } });
+            g.addEventListener('mouseenter', function () { tip(x, y - 18, L(r.group) + ' · ' + r.urgency); });
+            g.addEventListener('mouseleave', untip);
+        });
+        svg.addEventListener('click', function () { select(null); });
+
+        // ----- chips -----
+        ['All'].concat(GROUPS).forEach(function (f) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'wm-chip'; b.textContent = L(f); b.setAttribute('aria-pressed', f === 'All');
+            b.onclick = function () { filter = f;[].forEach.call(chipsEl.children, function (c) { c.setAttribute('aria-pressed', c === b); }); render(); };
+            chipsEl.appendChild(b);
+        });
+
+        // ----- tooltip -----
+        function tip(x, y, t) {
+            var r = svg.getBoundingClientRect(), b = box.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+            tipEl.textContent = t;
+            tipEl.style.left = ((x - vb.x) / vb.width * r.width + (r.left - b.left)) + 'px';
+            tipEl.style.top = ((y - vb.y) / vb.height * r.height + (r.top - b.top)) + 'px';
+            tipEl.classList.add('on');
+        }
+        function untip() { tipEl.classList.remove('on'); }
+
+        function tween(p, to) {
+            var from = p.shown, t0 = performance.now(); p.shown = to;
+            if (reduce || from === to) { p.num.textContent = to; return; }
+            (function f(now) { var k = Math.min(1, (now - t0) / 450); p.num.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(f); })(t0);
+        }
+        function dist(a, b) { return Math.round(Math.hypot(a.x - b.x, a.y - b.y) * MPU / 10) * 10; }
+        function fmt(m) { return m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; }
+        function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+        function reqById(id) { return REQS.filter(function (q) { return q.id === id; })[0]; }
+
+        function render() {
+            var max = Math.max.apply(null, [1].concat(AREAS.map(function (a) { return a.eligible; })));
+            AREAS.forEach(function (a) {
+                var n = cnt(a, filter), p = pins[a.id], r = radius(n);
+                p.disc.setAttribute('r', r); p.nm.setAttribute('y', a.y + r + 17);
+                p.glow.setAttribute('r', n ? r * 2.6 : 0); p.glow.style.opacity = n ? Math.min(1, .35 + n / max) : 0;
+                p.g.classList.toggle('dim', n === 0);
+                p.g.classList.toggle('sel', !!sel && sel.t === 'a' && sel.id === a.id);
+                p.g.setAttribute('aria-label', a.name + ': ' + n + ' donors can give today');
+                tween(p, n);
+            });
+            REQS.forEach(function (r) { if (reqEls[r.id]) reqEls[r.id].classList.toggle('sel', !!sel && sel.t === 'r' && sel.id === r.id); });
+            drawReach(); detail();
+        }
+
+        function compat(r) {
+            var ok = RECEIVE[r.group] || [];
+            return AREAS.map(function (a) {
+                var n = 0; ok.forEach(function (g) { n += a.byGroup[g] || 0; });
+                return { a: a, n: n, d: a.id === r.areaId ? 150 : dist(a, r) };
+            }).filter(function (c) { return c.n > 0; }).sort(function (x, y) { return x.d - y.d; });
+        }
+
+        function drawReach() {
+            layerReach.innerHTML = '';
+            if (!sel || sel.t !== 'r') return;
+            var r = reqById(sel.id); if (!r) return;
+            el('circle', { 'class': 'wm-reachring', cx: r.x, cy: r.y, r: 500 / MPU }, layerReach);
+            compat(r).filter(function (c) { return c.a.id !== r.areaId; }).slice(0, 4).forEach(function (c, i) {
+                var l = el('line', { 'class': 'wm-reach', x1: r.x, y1: r.y, x2: c.a.x, y2: c.a.y }, layerReach);
+                if (l.animate && !reduce) l.animate([{ opacity: 0 }, { opacity: .75 }], { duration: 300, delay: i * 160, fill: 'backwards' });
+                el('text', { 'class': 'wm-rl', x: (c.a.x + r.x) / 2, y: (c.a.y + r.y) / 2 - 4 }, layerReach, fmt(c.d));
+            });
+        }
+
+        function groupsHtml(a) {
+            var s = '<div class="wm-groups">';
+            GROUPS.forEach(function (g) {
+                var v = a ? (a.byGroup[g] || 0) : AREAS.reduce(function (t, x) { return t + (x.byGroup[g] || 0); }, 0);
+                s += '<div class="wm-g' + (g === filter ? ' hot' : '') + (v ? '' : ' zero') + '"><b>' + v + '</b>' + L(g) + '</div>';
+            });
+            return s + '</div>';
+        }
+
+        function detail() {
+            var h = '';
+            if (!sel) {
+                var tot = 0; AREAS.forEach(function (a) { tot += cnt(a, filter); });
+                h = '<h3>' + (filter === 'All' ? 'All blood groups' : L(filter) + ' donors') + '</h3><p class="sub">' + tot + ' donors can give today across ' + AREAS.length + ' blocks. ' + REQS.length + ' open request' + (REQS.length === 1 ? '' : 's') + '.</p>' + groupsHtml(null) +
+                    '<div class="wm-row"><span>Select a block for its donors, or a red marker to see who would be alerted.</span></div>';
+            } else if (sel.t === 'a') {
+                var a = byId[sel.id], n = cnt(a, filter), nr = REQS.filter(function (r) { return r.areaId === a.id; }).length;
+                h = '<h3>' + esc(a.name) + (nr ? '<span class="wm-tag">' + nr + ' open request' + (nr > 1 ? 's' : '') + '</span>' : '') + '</h3><p class="sub">' + n + ' can give today' + (filter === 'All' ? ' · ' + a.total + ' registered' : ' with ' + L(filter)) + '</p>' + groupsHtml(a) +
+                    '<div class="wm-row"><span>' + a.total + ' registered donors in this block</span>' + (a.url ? '<a class="wm-go" href="' + esc(a.url) + '">See donors</a>' : '') + '</div>';
+            } else {
+                var r = reqById(sel.id), c = compat(r), sum = c.reduce(function (s, x) { return s + x.n; }, 0), near = c[0];
+                h = '<h3>' + L(r.group) + ' needed · ' + esc(r.name) + '<span class="wm-tag">' + esc(r.urgency) + '</span></h3><p class="sub">' + esc(r.hospital) + '</p>' +
+                    '<p style="margin:0;font-size:14px"><b>' + sum + '</b> compatible donors can be alerted. Nearest first: <b>' + (near ? esc(near.a.name) + ' (' + fmt(near.d) + ')' : 'none yet') + '</b>.</p>' +
+                    '<div class="wm-row"><span>Dashed circle shows 500 m.</span><a class="wm-go" href="' + esc(r.url) + '">I can help</a></div>';
+            }
+            detailEl.innerHTML = h;
+        }
+        function select(s) { sel = (sel && s && sel.t === s.t && sel.id === s.id) ? null : s; render(); }
+
+        // ----- zoom -----
+        var base = { x: 300, y: 180, w: 740, h: 730 }, cur = { x: 300, y: 180, w: 740, h: 730 };
+        function setVB(v) {
+            if (reduce) { cur = v; svg.setAttribute('viewBox', [v.x, v.y, v.w, v.h].join(' ')); return; }
+            var s = cur, t0 = performance.now();
+            (function f(now) {
+                var k = Math.min(1, (now - t0) / 280), e = 1 - Math.pow(1 - k, 3);
+                svg.setAttribute('viewBox', [s.x + (v.x - s.x) * e, s.y + (v.y - s.y) * e, s.w + (v.w - s.w) * e, s.h + (v.h - s.h) * e].join(' '));
+                if (k < 1) requestAnimationFrame(f); else cur = v;
+            })(t0);
+        }
+        function zoom(f) {
+            var cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2, w = Math.min(base.w, Math.max(280, cur.w * f)), h = w * base.h / base.w;
+            setVB({ x: Math.min(base.x + base.w - w, Math.max(base.x, cx - w / 2)), y: Math.min(base.y + base.h - h, Math.max(base.y, cy - h / 2)), w: w, h: h });
+        }
+        root.querySelector('.zin').onclick = function () { zoom(.7); };
+        root.querySelector('.zout').onclick = function () { zoom(1 / .7); };
+
+        render();
+    })();
+</script>

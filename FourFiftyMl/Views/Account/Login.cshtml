@@ -1,0 +1,20 @@
+@model LoginViewModel
+@{ ViewData["Title"] = "Sign in"; }
+<div class="container auth-wrap">
+    <div class="panel">
+        <img src="~/images/logo-mark.png" alt="" class="auth-logo" />
+        <h1 class="h3 text-center">Sign in</h1>
+        <p class="text-center text-muted">Use the mobile number you registered with.</p>
+        <form asp-action="Login" method="post" class="d-grid gap-3">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+            <input type="hidden" asp-for="ReturnUrl" />
+            <div><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control form-control-lg" placeholder="01XXXXXXXXX" inputmode="numeric" autocomplete="username" /><span asp-validation-for="Phone"></span></div>
+            <div><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control form-control-lg" autocomplete="current-password" /><span asp-validation-for="Password"></span></div>
+            <div class="form-check"><input asp-for="RememberMe" class="form-check-input" /><label asp-for="RememberMe" class="form-check-label"></label></div>
+            <button class="btn btn-primary btn-lg" type="submit">Sign in</button>
+        </form>
+        <p class="text-center mt-3 mb-0">New here? <a asp-action="Register">Register as a donor</a></p>
+        <p class="text-center small text-muted mt-2 mb-0">Forgot your password? Ask the ward coordinator to reset it.</p>
+    </div>
+</div>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

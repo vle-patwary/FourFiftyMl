@@ -1,0 +1,33 @@
+@model LogsViewModel
+@{ ViewData["Title"] = "Activity & SMS"; }
+<div class="d-flex gap-2 align-items-center flex-wrap">
+    <a class="btn btn-sm @(Model.Tab != "sms" ? "btn-dark" : "btn-light")" asp-route-tab="activity">Activity</a>
+    <a class="btn btn-sm @(Model.Tab == "sms" ? "btn-dark" : "btn-light")" asp-route-tab="sms">SMS log</a>
+    @if (Model.Tab == "sms")
+    {
+        <span class="ms-auto small">Sending mode: <span class="pill @(Model.SmsProvider == "Http" ? "p-ok" : "p-warn")">@(Model.SmsProvider == "Http" ? "Live gateway" : "Log only (no SMS leaves the server)")</span></span>
+    }
+</div>
+@if (Model.Tab == "sms")
+{
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Time</th><th>To</th><th>Message</th><th>Result</th></tr></thead>
+        <tbody>
+        @if (Model.Sms.Count == 0) { <tr><td colspan="4" class="empty-state">No SMS yet.</td></tr> }
+        @foreach (var s in Model.Sms)
+        {
+            <tr><td class="text-nowrap">@BdTime.Format(s.At, "d MMM, h:mm tt")</td><td class="phone-mask">@s.To</td><td style="max-width:520px">@s.Message</td>
+                <td>@if (s.Success) { <span class="pill p-ok">@s.Provider</span> } else { <span class="pill p-critical" title="@s.Error">Failed</span> }</td></tr>
+        }
+        </tbody></table></div>
+}
+else
+{
+    <div class="panel"><ul class="feed" style="max-height:none">
+        @foreach (var a in Model.Activity) { <li><span class="dot @Ui.KindClass(a.Kind)"></span><span>@a.Message</span><time>@BdTime.Format(a.At, "d MMM, h:mm tt")</time></li> }
+    </ul></div>
+}
+<div class="d-flex gap-2 justify-content-center">
+    @if (Model.Page > 1) { <a class="btn btn-sm btn-light" asp-route-tab="@Model.Tab" asp-route-page="@(Model.Page - 1)">Newer</a> }
+    @if (Model.HasMore) { <a class="btn btn-sm btn-light" asp-route-tab="@Model.Tab" asp-route-page="@(Model.Page + 1)">Older</a> }
+</div>

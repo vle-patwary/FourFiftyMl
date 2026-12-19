@@ -1,0 +1,16 @@
+@model List<Area>
+@{ ViewData["Title"] = "Blocks"; var counts = (Dictionary<int, int>)ViewBag.DonorCounts; }
+<div class="d-flex"><p class="text-muted mb-0">Blocks (mahallas) inside Ward 48. Donors and requests are placed in a block, and distances are measured between blocks on the ward map.</p><a class="btn btn-primary ms-auto text-nowrap" asp-action="Create"><i class="bi bi-plus-lg"></i> Add block</a></div>
+<div class="table-wrap"><table class="table">
+    <thead><tr><th>Name</th><th>Bangla</th><th>Map position</th><th>Donors</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    @foreach (var a in Model)
+    {
+        <tr>
+            <td><b>@a.Name</b></td><td>@a.NameBn</td><td class="tnum">@a.MapX, @a.MapY</td><td class="tnum">@counts.GetValueOrDefault(a.Id)</td>
+            <td>@if (a.IsActive) { <span class="pill p-ok">Active</span> } else { <span class="pill p-mute">Hidden</span> }</td>
+            <td><div class="tbl-actions"><a class="btn btn-sm btn-light" asp-action="Edit" asp-route-id="@a.Id">Edit</a>
+                <form asp-action="Delete" method="post"><input type="hidden" name="id" value="@a.Id" /><button class="btn btn-sm btn-light text-danger" data-confirm="Delete @a.Name?">Delete</button></form></div></td>
+        </tr>
+    }
+    </tbody></table></div>

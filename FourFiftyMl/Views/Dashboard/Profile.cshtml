@@ -1,0 +1,297 @@
+@model ProfileViewModel
+@using Microsoft.EntityFrameworkCore
+@inject FourFiftyMl.Data.ApplicationDbContext Db
+@inject UserManager<ApplicationUser> Users
+@inject EligibilityService Elig
+@{
+    ViewData["Title"] = T["My profile"];
+    var me = (await Users.GetUserAsync(User))!;
+    var area = me.AreaId == null ? null : await Db.Areas.FindAsync(me.AreaId);
+    var history = await Db.Donations.Include(d => d.BloodRequest).Where(d => d.DonorId == me.Id)
+        .OrderByDescending(d => d.DonatedOn).ToListAsync();
+    // Only donations linked to a blood request count for badges; self-entered dates don't.
+    var count = history.Count(d => d.BloodRequestId != null);
+    var units = history.Where(d => d.BloodRequestId != null).Sum(d => d.Units);
+    var tiers = new[] { (Need: 1, Name: "First drop", Icon: "bi-droplet-fill"), (Need: 3, Name: "Life saver", Icon: "bi-heart-fill"),
+        (Need: 5, Name: "Guardian", Icon: "bi-shield-fill-check"), (Need: 10, Name: "Champion", Icon: "bi-award-fill"), (Need: 20, Name: "Legend", Icon: "bi-trophy-fill") };
+    var badge = tiers.LastOrDefault(t => count >= t.Need);
+    var next = tiers.FirstOrDefault(t => count < t.Need);
+
+    var e = Elig.Check(me);
+    var min = Elig.Rules.MinDaysBetweenDonations;
+    var daysLeft = e.NextEligibleOn is DateTime n && n > DateTime.UtcNow ? Math.Max(1, min - (e.DaysSinceLast ?? 0)) : 0;
+    var done = daysLeft == 0 ? 100 : Math.Clamp(100 - daysLeft * 100 / Math.Max(1, min), 0, 100);
+    var initials = string.Concat(me.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).TakeLast(2).Select(w => w[0]));
+    var editing = !ViewData.ModelState.IsValid;
+    var areaName = area == null ? T["No block set"] : (T.IsBn && area.NameBn != null ? area.NameBn : area.Name);
+    var badgeName = badge.Name == null ? null : T[badge.Name];
+    string Gn(string g) => T[g];
+}
+@section Head {
+    <style>
+        .pf-av {
+            width: 76px;
+            height: 76px;
+            border-radius: 50%;
+            background: #be1a2e;
+            color: #fff;
+            display: grid;
+            place-items: center;
+            font-size: 1.6rem;
+            font-weight: 600;
+            flex: none
+        }
+
+        .pf-num {
+            font-size: 1.6rem;
+            font-weight: 600
+        }
+
+        .pf-ring {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            margin: 8px auto;
+            display: grid;
+            place-items: center
+        }
+
+            .pf-ring div {
+                width: 122px;
+                height: 122px;
+                border-radius: 50%;
+                background: #fff;
+                display: grid;
+                place-content: center
+            }
+
+        .pf-card {
+            background: linear-gradient(135deg,#8f1022,#be1a2e);
+            color: #fff;
+            border-radius: 16px;
+            padding: 18px
+        }
+
+        .pf-medal {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background: #fff;
+            color: #be1a2e;
+            border: 3px solid #f2b84b;
+            display: grid;
+            place-items: center;
+            font-size: 30px;
+            margin: 0 auto 4px
+        }
+
+        .pf-badges {
+            display: grid;
+            grid-template-columns: repeat(5,minmax(0,1fr));
+            gap: 8px;
+            text-align: center;
+            font-size: .85rem
+        }
+
+            .pf-badges i {
+                width: 48px;
+                height: 48px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                margin: 0 auto 6px;
+                font-size: 22px;
+                background: #eee;
+                color: #888
+            }
+
+            .pf-badges .on i {
+                background: #be1a2e;
+                color: #fff
+            }
+    </style>
+}
+<div class="container d-grid gap-4 my-4" style="max-width:900px">
+    <div class="panel d-flex align-items-center gap-3 flex-wrap">
+        <div class="pf-av">@initials</div>
+        <div class="flex-grow-1">
+            <h1 class="h4 mb-1">@me.FullName</h1>
+            <div class="text-muted">@areaName · @T["Ward 48"]</div>
+            <span class="pill p-critical">@me.BloodGroup.Label()</span>
+            @if (me.IsVerified)
+            {
+                <span class="pill p-ok">@T["Verified donor"]</span>
+            }
+            @if (badgeName != null)
+            {
+                <span class="pill p-mute">@badgeName</span>
+            }
+        </div>
+        <button type="button" class="btn btn-primary" id="pfEdit" hidden="@editing"><i class="bi bi-pencil-square"></i> @T["Edit profile"]</button>
+    </div>
+
+    <div id="pfView" class="d-grid gap-4" hidden="@editing">
+        <div class="row g-3">
+            <div class="col-sm-4"><div class="panel h-100"><div class="text-muted">@T["Confirmed donations"]</div><div class="pf-num">@T.N(count)</div></div></div>
+            <div class="col-sm-4"><div class="panel h-100"><div class="text-muted">@T["Blood given"]</div><div class="pf-num">@T.F("{0} ml", units * 450)</div></div></div>
+            <div class="col-sm-4"><div class="panel h-100"><div class="text-muted">@T["Last donation"]</div><div class="pf-num">@(me.LastDonationDate is DateTime l ? T.Dt(BdTime.Format(l, "d MMM yyyy")) : T["Never"])</div></div></div>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="panel h-100 text-center">
+                    <h2 class="h6">@T["Next donation"]</h2>
+                    <div class="pf-ring" style="background:conic-gradient(#be1a2e @(done)%, #eee 0)">
+                        <div>
+                            @if (daysLeft > 0)
+                            {
+                                <span class="pf-num">@T.N(daysLeft)</span><span class="small text-muted">@T["days left"]</span>
+                            }
+                            else
+                            {
+
+                                <span class="pf-num">@(e.IsEligible ? T["Ready"] : T["Paused"])</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="small text-muted">
+                        @if (daysLeft > 0)
+                        {
+                            <text>@T.F("You can give again on {0}.", T.Dt(BdTime.Format(e.NextEligibleOn!.Value, "d MMM yyyy")))</text>
+                        }
+                        else if (e.IsEligible)
+                        {
+
+                            <text>@T["You can donate today."]</text>
+                        }
+                        else
+                        {
+
+                            @string.Join(". ", e.Reasons)
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="panel h-100">
+                    <h2 class="h6">@T["Donor card"]</h2>
+                    <div class="pf-card">
+                        <div class="d-flex justify-content-between small"><span>four fifty ml</span>@if (me.IsVerified) {
+                            <span><i class="bi bi-patch-check-fill"></i> @T["Verified donor"]</span>
+                        }
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center gap-2 mt-2">
+                        <div><div style="font-size:2.4rem;font-weight:700">@me.BloodGroup.Label()</div><b>@me.FullName</b><div class="small">@T.F(count == 1 ? "Ward 48 · {0} donation" : "Ward 48 · {0} donations", count)</div></div>
+                        @if (badgeName != null)
+                        {
+                            <div class="text-center small"><div class="pf-medal"><i class="bi @badge.Icon" id="pfIcon"></i></div>@badgeName</div>
+                        }
+                    </div>
+                </div>
+                <div class="d-flex gap-2 mt-2">
+                    <button type="button" class="btn btn-light btn-sm" id="pfSave"><i class="bi bi-download"></i> @T["Save image"]</button>
+                    <button type="button" class="btn btn-light btn-sm" id="pfShare"><i class="bi bi-share"></i> @T["Share"]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2 class="h6">@T["Badges"]</h2>
+        <div class="pf-badges">
+            @foreach (var t in tiers)
+            {
+                <div class="@(count >= t.Need ? "on" : "")"><i class="bi @t.Icon"></i>@T[t.Name]<div class="text-muted">@T.N(t.Need)</div></div>
+            }
+        </div>
+        <div class="small text-muted mt-2">@(next.Name == null ? T["You've earned every badge. Thank you!"] : T.F("{0} more to earn {1}.", next.Need - count, T[next.Name]))</div>
+    </div>
+
+    <div class="panel">
+        <h2 class="h6">@T["Donation history"]</h2>
+        @if (history.Count == 0)
+        {
+            <p class="text-muted mb-0">@T["No donations recorded yet."]</p>
+        }
+        @foreach (var d in history)
+        {
+            <div class="border-top py-2"><b>@T.Dt(BdTime.Format(d.DonatedOn, "d MMM yyyy"))</b><div class="small text-muted">@(d.BloodRequestId == null ? T["Added by you"] : d.Place ?? T["Blood request"])</div></div>
+        }
+    </div>
+
+    <div class="panel row g-3 m-0">
+        @foreach (var (label, value) in new[] { ("Mobile", T.N(me.PhoneNumber)), ("Email", me.Email), ("Age", T.F("{0} years", me.Age)), ("Gender", T[me.Gender.ToString()]),
+                ("Weight", T.F("{0} kg", me.WeightKg)), ("House / road", me.Address), ("Health declaration", me.HealthDeclaration ? T["Confirmed"] : T["Not confirmed"]) })
+        {
+            <div class="col-sm-4 text-break"><div class="small text-muted">@T[label]</div>@(string.IsNullOrWhiteSpace(value) ? T["Not given"] : value)</div>
+        }
+    </div>
+</div>
+
+<form asp-action="Profile" method="post" class="panel d-grid gap-3" id="pfForm" style="@(editing ? "" : "display:none!important")">
+    <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+    <div class="row g-3">
+        <div class="col-sm-6"><label asp-for="FullName" class="form-label">@T["Full name"]</label><input asp-for="FullName" class="form-control" /><span asp-validation-for="FullName"></span></div>
+        <div class="col-sm-6"><label asp-for="Email" class="form-label">@T["Email (optional)"]</label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email"></span></div>
+        <div class="col-sm-4"><label asp-for="BloodGroup" class="form-label">@T["Blood group"]</label><select asp-for="BloodGroup" asp-items="Html.GetEnumSelectList<BloodGroup>()" class="form-select"></select></div>
+        <div class="col-sm-4"><label asp-for="Gender" class="form-label">@T["Gender"]</label><select asp-for="Gender" asp-items="@(Html.GetEnumSelectList<Gender>().Select(i => new SelectListItem(T[i.Text], i.Value, i.Selected)))" class="form-select"></select></div>
+        <div class="col-sm-4"><label asp-for="AreaId" class="form-label">@T["Block in Ward 48"]</label><select asp-for="AreaId" asp-items="Model.Areas" class="form-select"></select></div>
+        <div class="col-sm-4"><label asp-for="DateOfBirth" class="form-label">@T["Date of birth"]</label><input asp-for="DateOfBirth" class="form-control" /></div>
+        <div class="col-sm-4"><label asp-for="WeightKg" class="form-label">@T["Weight (kg)"]</label><input asp-for="WeightKg" class="form-control" /><span asp-validation-for="WeightKg"></span></div>
+        <div class="col-sm-4"><label asp-for="LastDonationDate" class="form-label">@T["Last donation date"]</label><input asp-for="LastDonationDate" class="form-control" /><span asp-validation-for="LastDonationDate"></span></div>
+        <div class="col-12"><label asp-for="Address" class="form-label">@T["House / road"]</label><input asp-for="Address" class="form-control" /></div>
+    </div>
+    <div class="form-check"><input asp-for="HealthDeclaration" class="form-check-input" /><label asp-for="HealthDeclaration" class="form-check-label">@T["In the last 6 months I have had no surgery, tattoo, jaundice or malaria, and I am not taking antibiotics."]</label></div>
+    <div class="d-flex gap-2 justify-content-end border-top pt-3">
+        <a class="btn btn-light" asp-action="Profile">@T["Cancel"]</a>
+        <button class="btn btn-primary" type="submit">@T["Save profile"]</button>
+    </div>
+</form>
+</div>
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const $ = id => document.getElementById(id);
+            $("pfEdit").onclick = () => { $("pfForm").style.display = ""; $("pfView").hidden = true; $("pfEdit").hidden = true; };
+
+            const name = @Json.Serialize(me.FullName), group = @Json.Serialize(me.BloodGroup.Label()),
+                badge = @Json.Serialize(badgeName), count = @count, verified = @Json.Serialize(me.IsVerified),
+                tx = @Json.Serialize(new { verified = T["Verified donor"], one = T["Ward 48 · {0} donation"], many = T["Ward 48 · {0} donations"], share = T["I'm a {0} blood donor with Four Fifty ml, Ward 48."], bn = T.IsBn }),
+                dg = v => tx.bn ? String(v).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]) : v;
+
+            async function card() {
+                await document.fonts.ready;
+                const c = document.createElement("canvas"); c.width = 1000; c.height = 560;
+                const x = c.getContext("2d");
+                x.fillStyle = "#8f1022"; x.fillRect(0, 0, 1000, 560);
+                x.fillStyle = "#fff"; x.font = "32px sans-serif"; x.fillText("four fifty ml", 50, 80);
+                if (verified) x.fillText("✓ " + tx.verified, 690, 80);
+                x.font = "bold 150px sans-serif"; x.fillText(group, 50, 290);
+                x.font = "bold 46px sans-serif"; x.fillText(name, 50, 410, 900);
+                x.font = "32px sans-serif"; x.fillText((count === 1 ? tx.one : tx.many).replace("{0}", dg(count)), 50, 470);
+                const icon = $("pfIcon");
+                if (icon) {
+                    const s = getComputedStyle(icon, "::before");
+                    x.beginPath(); x.arc(820, 230, 90, 0, 7); x.fill();
+                    x.lineWidth = 9; x.strokeStyle = "#f2b84b"; x.stroke();
+                    x.textAlign = "center"; x.textBaseline = "middle";
+                    x.fillStyle = "#be1a2e"; x.font = "84px " + s.fontFamily; x.fillText(s.content.replace(/["']/g, ""), 820, 232);
+                    x.fillStyle = "#fff"; x.font = "bold 32px sans-serif"; x.fillText(badge, 820, 360);
+                }
+                return new Promise(done => c.toBlob(done, "image/png"));
+            }
+            const download = blob => {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob); a.download = "donor-card.png"; a.click();
+            };
+            $("pfSave").onclick = async () => download(await card());
+            $("pfShare").onclick = async () => {
+                const text = tx.share.replace("{0}", group);
+                const file = new File([await card()], "donor-card.png", { type: "image/png" });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], text }).catch(() => { });
+                else window.open("https://wa.me/?text=" + encodeURIComponent(text + " " + location.origin), "_blank");
+            };
+        })();
+    </script>
+}

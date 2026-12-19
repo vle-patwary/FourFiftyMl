@@ -1,0 +1,14 @@
+@model Hospital
+@{ ViewData["Title"] = Model.Id == 0 ? "Add hospital" : "Edit hospital"; }
+<form asp-action="Edit" method="post" class="panel d-grid gap-3" style="max-width:640px">
+    <input type="hidden" asp-for="Id" />
+    <div><label asp-for="Name" class="form-label"></label><input asp-for="Name" class="form-control" /><span asp-validation-for="Name"></span></div>
+    <div><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" /></div>
+    <div class="row g-3">
+        <div class="col-sm-6"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" /></div>
+        <div class="col-sm-6"><label asp-for="DistanceKm" class="form-label"></label><input asp-for="DistanceKm" class="form-control" /></div>
+    </div>
+    <div class="form-check"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label></div>
+    <div class="d-flex gap-2 justify-content-end border-top pt-3"><a class="btn btn-light" asp-action="Index">Cancel</a><button class="btn btn-primary">Save</button></div>
+</form>
+@section Scripts { <partial name="~/Views/Shared/_ValidationScriptsPartial.cshtml" /> }
