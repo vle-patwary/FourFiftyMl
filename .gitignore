@@ -5,3 +5,36 @@ obj/
 *.db
 *.db-shm
 *.db-wal
+
+# Local settings and secrets (never commit)
+appsettings.Development.json
+appsettings.Local.json
+appsettings.Production.json
+*.secrets.json
+secrets.json
+.env
+.env.*
+ 
+# Databases and backups (contain donor data)
+*.db
+*.db-shm
+*.db-wal
+*.mdf
+*.ldf
+*.bak
+*.bacpac
+ 
+# Publish output and logs
+publish/
+PublishProfiles/*.pubxml.user
+*.pubxml
+logs/
+*.log
+ 
+# IDE
+.vs/
+.vscode/
+*.user
+bin/
+obj/
+ 
