@@ -109,7 +109,7 @@ public class DonorSearchViewModel
 
 public class RegisterViewModel
 {
-    [Required(ErrorMessage = "Enter your name."), StringLength(100), Display(Name = "Full name")]
+    [Required(ErrorMessage = "Enter your name."), StringLength(100), RegularExpression(EnglishOnly.Pattern, ErrorMessage = EnglishOnly.Message), Display(Name = "Full name")]
     public string FullName { get; set; } = "";
 
     [Required(ErrorMessage = PhoneUtil.Message), RegularExpression(PhoneUtil.Pattern, ErrorMessage = PhoneUtil.Message), Display(Name = "Mobile number")]
@@ -132,7 +132,7 @@ public class RegisterViewModel
     [Required(ErrorMessage = "Choose your block."), Display(Name = "Block in Ward 48")]
     public int? AreaId { get; set; }
 
-    [StringLength(200), Display(Name = "House / road (optional)")]
+    [StringLength(200), RegularExpression(EnglishOnly.Pattern, ErrorMessage = EnglishOnly.Message), Display(Name = "House / road (optional)")]
     public string? Address { get; set; }
 
     [DataType(DataType.Date), Display(Name = "Last donation date")]
@@ -166,7 +166,7 @@ public class LoginViewModel
 
 public class ProfileViewModel
 {
-    [Required, StringLength(100), Display(Name = "Full name")]
+    [Required, StringLength(100), RegularExpression(EnglishOnly.Pattern, ErrorMessage = EnglishOnly.Message), Display(Name = "Full name")]
     public string FullName { get; set; } = "";
     [EmailAddress, Display(Name = "Email (optional)")]
     public string? Email { get; set; }
@@ -179,7 +179,7 @@ public class ProfileViewModel
     public int WeightKg { get; set; }
     [Required, Display(Name = "Block in Ward 48")]
     public int? AreaId { get; set; }
-    [StringLength(200), Display(Name = "House / road")]
+    [StringLength(200), RegularExpression(EnglishOnly.Pattern, ErrorMessage = EnglishOnly.Message), Display(Name = "House / road")]
     public string? Address { get; set; }
     [DataType(DataType.Date), Display(Name = "Last donation date")]
     public DateTime? LastDonationDate { get; set; }

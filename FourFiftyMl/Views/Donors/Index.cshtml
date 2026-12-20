@@ -1,44 +1,64 @@
 @model DonorSearchViewModel
-@{ ViewData["Title"] = "Find donors"; }
+@{
+    ViewData["Title"] = T["Find donors"];
+}
 <div class="container">
     <div class="page-head d-flex justify-content-between align-items-end flex-wrap gap-3">
-        <div><h1>Find donors <span class="bn">রক্তদাতা খুঁজুন</span></h1><p>Phone numbers stay hidden. To reach donors, post a request: matching donors get an SMS and reply to you directly.</p></div>
-        <a class="btn btn-primary" asp-controller="Requests" asp-action="Create" asp-route-group="@(Model.ForPatient ?? Model.Group)">Request blood</a>
-    </div>
-    <form method="get" class="panel row g-3 align-items-end mt-2">
-        <div class="col-md-3"><label class="form-label" for="q">Name</label><input class="form-control" id="q" name="q" value="@Model.Q" placeholder="Search by name" /></div>
-        <div class="col-6 col-md-2"><label class="form-label" for="group">Donor group</label>
-            <select class="form-select" id="group" name="group"><option value="">Any</option>@foreach (var g in BloodGroups.All) { <option value="@g" selected="@(Model.Group == g)">@g.Label()</option> }</select></div>
-        <div class="col-6 col-md-2"><label class="form-label" for="forPatient">Can give to</label>
-            <select class="form-select" id="forPatient" name="forPatient"><option value="">Any patient</option>@foreach (var g in BloodGroups.All) { <option value="@g" selected="@(Model.ForPatient == g)">Patient @g.Label()</option> }</select></div>
-        <div class="col-md-3"><label class="form-label" for="areaId">Block</label>
-            <select class="form-select" id="areaId" name="areaId" asp-items="Model.Areas"><option value="">All blocks</option></select></div>
-        <div class="col-md-2 d-flex flex-column gap-2">
-            <div class="form-check"><input class="form-check-input" type="checkbox" id="eligibleOnly" name="eligibleOnly" value="true" @(Model.EligibleOnly ? "checked" : "") /><label class="form-check-label" for="eligibleOnly">Can give today</label></div>
-            <button class="btn btn-dark" type="submit">Search</button>
-        </div>
-    </form>
-    <div class="text-muted small my-3">@Model.Results.Count of @Model.Total donors</div>
-    <div class="table-wrap">
-        <table class="table">
-            <thead><tr><th>Donor</th><th>Block</th><th>Donations</th><th>Last donated</th><th>Status</th><th>Phone</th></tr></thead>
-            <tbody>
+        <div><h1>@T["Find donors"] @if (!T.IsBn) {
+            <span class="bn">রক্তদাতা খুঁজুন</span>
+        }
+    </h1><p>@T["Phone numbers stay hidden. To reach donors, post a request: matching donors get an SMS and reply to you directly."]</p></div>
+    <a class="btn btn-primary" asp-controller="Requests" asp-action="Create" asp-route-group="@(Model.ForPatient ?? Model.Group)">@T["Request blood"]</a>
+</div>
+<form method="get" class="panel row g-3 align-items-end mt-2">
+    <div class="col-md-3"><label class="form-label" for="q">@T["Name"]</label><input class="form-control" id="q" name="q" value="@Model.Q" placeholder="@T["Search by name"]" /></div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="group">@T["Donor group"]</label>
+        <select class="form-select" id="group" name="group"><option value="">@T["Any"]</option>@foreach (var g in BloodGroups.All) {
+            <option value="@g" selected="@(Model.Group == g)">@g.Label()</option>
+        }
+    </select>
+</div>
+<div class="col-6 col-md-2">
+    <label class="form-label" for="forPatient">@T["Can give to"]</label>
+    <select class="form-select" id="forPatient" name="forPatient"><option value="">@T["Any patient"]</option>@foreach (var g in BloodGroups.All) {
+        <option value="@g" selected="@(Model.ForPatient == g)">@T.F("Patient {0}", g.Label())</option>
+    }
+</select>
+</div>
+<div class="col-md-3">
+    <label class="form-label" for="areaId">@T["Block"]</label>
+    <select class="form-select" id="areaId" name="areaId" asp-items="Model.Areas"><option value="">@T["All blocks"]</option></select>
+</div>
+<div class="col-md-2 d-flex flex-column gap-2">
+    <div class="form-check"><input class="form-check-input" type="checkbox" id="eligibleOnly" name="eligibleOnly" value="true" @(Model.EligibleOnly ? "checked" : "") /><label class="form-check-label" for="eligibleOnly">@T["Can give today"]</label></div>
+    <button class="btn btn-dark" type="submit">@T["Search"]</button>
+</div>
+</form>
+<div class="text-muted small my-3">@T.F("{0} of {1} donors", Model.Results.Count, Model.Total)</div>
+<div class="table-wrap">
+    <table class="table">
+        <thead><tr><th>@T["Donor"]</th><th>@T["Block"]</th><th>@T["Donations"]</th><th>@T["Last donated"]</th><th>@T["Status"]</th><th>@T["Phone"]</th></tr></thead>
+        <tbody>
             @if (Model.Results.Count == 0)
             {
-                <tr><td colspan="6" class="empty-state">No donors match these filters.</td></tr>
+                <tr><td colspan="6" class="empty-state">@T["No donors match these filters."]</td></tr>
             }
             @foreach (var (d, e) in Model.Results)
             {
                 <tr>
-                    <td><div class="who"><span class="gbadge sm">@d.BloodGroup.Label()</span><span><b>@d.FullName @if (d.IsVerified) { <i class="bi bi-patch-check-fill text-primary" title="Verified by ward coordinator"></i> }</b><small>@d.Gender, @d.Age</small></span></div></td>
-                    <td>@(d.Area?.Name ?? "–")</td>
-                    <td class="tnum">@d.Donations.Count</td>
-                    <td>@(d.LastDonationDate is DateTime l ? BdTime.Format(l, "d MMM yyyy") : "Never")</td>
-                    <td>@Ui.EligPill(e)</td>
-                    <td class="phone-mask">@PhoneUtil.Mask(d.PhoneNumber)</td>
-                </tr>
-            }
-            </tbody>
-        </table>
-    </div>
+                    <td><div class="who"><span class="gbadge sm">@d.BloodGroup.Label()</span><span><b>@d.FullName @if (d.IsVerified) {
+                        <i class="bi bi-patch-check-fill text-primary" title="@T["Verified by ward coordinator"]"></i>
+                    }
+                </b><small>@T[d.Gender.ToString()], @T.N(d.Age)</small></span></div></td>
+                <td>@(d.Area == null ? "–" : (T.IsBn && d.Area.NameBn != null ? d.Area.NameBn : d.Area.Name))</td>
+                <td class="tnum">@T.N(d.Donations.Count)</td>
+                <td>@(d.LastDonationDate is DateTime l ? T.Dt(BdTime.Format(l, "d MMM yyyy")) : T["Never"])</td>
+                <td>@Ui.EligPill(e)</td>
+                <td class="phone-mask">@T.N(PhoneUtil.Mask(d.PhoneNumber))</td>
+            </tr>
+        }
+    </tbody>
+</table>
+</div>
 </div>

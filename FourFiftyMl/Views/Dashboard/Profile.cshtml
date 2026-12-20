@@ -230,6 +230,7 @@
 
 <form asp-action="Profile" method="post" class="panel d-grid gap-3" id="pfForm" style="@(editing ? "" : "display:none!important")">
     <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+    <div class="small text-muted"><i class="bi bi-info-circle"></i> @T["Please type your name and address in English."]</div>
     <div class="row g-3">
         <div class="col-sm-6"><label asp-for="FullName" class="form-label">@T["Full name"]</label><input asp-for="FullName" class="form-control" /><span asp-validation-for="FullName"></span></div>
         <div class="col-sm-6"><label asp-for="Email" class="form-label">@T["Email (optional)"]</label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email"></span></div>
@@ -239,7 +240,7 @@
         <div class="col-sm-4"><label asp-for="DateOfBirth" class="form-label">@T["Date of birth"]</label><input asp-for="DateOfBirth" class="form-control" /></div>
         <div class="col-sm-4"><label asp-for="WeightKg" class="form-label">@T["Weight (kg)"]</label><input asp-for="WeightKg" class="form-control" /><span asp-validation-for="WeightKg"></span></div>
         <div class="col-sm-4"><label asp-for="LastDonationDate" class="form-label">@T["Last donation date"]</label><input asp-for="LastDonationDate" class="form-control" /><span asp-validation-for="LastDonationDate"></span></div>
-        <div class="col-12"><label asp-for="Address" class="form-label">@T["House / road"]</label><input asp-for="Address" class="form-control" /></div>
+        <div class="col-12"><label asp-for="Address" class="form-label">@T["House / road"]</label><input asp-for="Address" class="form-control" /><span asp-validation-for="Address"></span></div>
     </div>
     <div class="form-check"><input asp-for="HealthDeclaration" class="form-check-input" /><label asp-for="HealthDeclaration" class="form-check-label">@T["In the last 6 months I have had no surgery, tattoo, jaundice or malaria, and I am not taking antibiotics."]</label></div>
     <div class="d-flex gap-2 justify-content-end border-top pt-3">

@@ -1,43 +1,51 @@
 @model DonationRulesOptions
-@{ ViewData["Title"] = "Who can donate"; }
+@{
+    ViewData["Title"] = T["Who can donate"];
+}
 <div class="container">
-    <div class="page-head"><h1>Who can donate <span class="bn">কারা রক্ত দিতে পারেন</span></h1><p>These are the rules Four Fifty ml uses before alerting a donor. The doctor or blood bank at the hospital always does the final check.</p></div>
-    <div class="row g-4 mt-1">
-        <div class="col-lg-7 d-grid gap-4">
-            <div class="panel">
-                <h2 class="h5">You can donate if</h2>
-                <ul class="mb-0">
-                    <li>You are <b>@Model.MinAge to @Model.MaxAge years</b> old</li>
-                    <li>You weigh at least <b>@Model.MinWeightKg kg</b></li>
-                    <li>At least <b>@Model.MinDaysBetweenDonations days (about 4 months)</b> have passed since your last donation</li>
-                    <li>You feel well on the day, have eaten, and slept properly</li>
-                </ul>
-            </div>
-            <div class="panel">
-                <h2 class="h5">Please wait before donating if you have</h2>
-                <ul class="mb-0">
-                    <li>Had surgery, a tattoo or piercing in the last 6 months</li>
-                    <li>Had jaundice, malaria or dengue recently</li>
-                    <li>Taken antibiotics in the last 7 days</li>
-                    <li>Are pregnant or breastfeeding, or gave birth in the last 6 months</li>
-                </ul>
-            </div>
+    <div class="page-head"><h1>@T["Who can donate"] @if (!T.IsBn) {
+        <span class="bn">কারা রক্ত দিতে পারেন</span>
+    }
+</h1><p>@T["These are the rules Four Fifty ml uses before alerting a donor. The doctor or blood bank at the hospital always does the final check."]</p></div>
+<div class="row g-4 mt-1">
+    <div class="col-lg-7 d-grid gap-4">
+        <div class="panel">
+            <h2 class="h5">@T["You can donate if"]</h2>
+            <ul class="mb-0">
+                <li>@Html.Raw(T.F("You are <b>{0} to {1} years</b> old", Model.MinAge, Model.MaxAge))</li>
+                <li>@Html.Raw(T.F("You weigh at least <b>{0} kg</b>", Model.MinWeightKg))</li>
+                <li>@Html.Raw(T.F("At least <b>{0} days (about 4 months)</b> have passed since your last donation", Model.MinDaysBetweenDonations))</li>
+                <li>@T["You feel well on the day, have eaten, and slept properly"]</li>
+            </ul>
         </div>
-        <div class="col-lg-5">
-            <div class="panel">
-                <h2 class="h5">Who can give to whom</h2>
-                <div class="table-wrap border-0">
-                    <table class="table">
-                        <thead><tr><th>Patient</th><th>Can receive from</th></tr></thead>
-                        <tbody>
-                        @foreach (var g in BloodGroups.All)
-                        {
-                            <tr><td><span class="gbadge sm">@g.Label()</span></td><td><div class="compat">@foreach (var d in g.CanReceiveFrom()) { <span class="on">@d.Label()</span> }</div></td></tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        <div class="panel">
+            <h2 class="h5">@T["Please wait before donating if you have"]</h2>
+            <ul class="mb-0">
+                <li>@T["Had surgery, a tattoo or piercing in the last 6 months"]</li>
+                <li>@T["Had jaundice, malaria or dengue recently"]</li>
+                <li>@T["Taken antibiotics in the last 7 days"]</li>
+                <li>@T["Are pregnant or breastfeeding, or gave birth in the last 6 months"]</li>
+            </ul>
         </div>
     </div>
+    <div class="col-lg-5">
+        <div class="panel">
+            <h2 class="h5">@T["Who can give to whom"]</h2>
+            <div class="table-wrap border-0">
+                <table class="table">
+                    <thead><tr><th>@T["Patient"]</th><th>@T["Can receive from"]</th></tr></thead>
+                    <tbody>
+                        @foreach (var g in BloodGroups.All)
+                        {
+                            <tr><td><span class="gbadge sm">@g.Label()</span></td><td><div class="compat">@foreach (var d in g.CanReceiveFrom()) {
+                                <span class="on">@d.Label()</span>
+                            }
+                        </div></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</div>
 </div>

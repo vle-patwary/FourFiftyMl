@@ -1,102 +1,127 @@
 @model RegisterViewModel
 @inject EligibilityService Elig
 @{
-    ViewData["Title"] = "Become a donor";
+    ViewData["Title"] = T["Become a donor"];
     var rules = Elig.Rules;
 }
 <div class="container">
-    <div class="page-head"><h1>Become a donor <span class="bn">রক্তদাতা হোন</span></h1><p>Register once. You'll get an SMS only when a patient near you needs your blood group and you're fit to give.</p></div>
-    <div class="row g-4 mt-1">
-        <div class="col-lg-7">
-            <form asp-action="Register" method="post" class="panel d-grid gap-3" id="regForm">
-                <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
-                <div>
-                    <span class="form-label d-block">Your blood group</span>
-                    <div class="gpick">
-                        @foreach (var g in BloodGroups.All)
-                        {
-                            <label><input type="radio" asp-for="BloodGroup" value="@g" data-gives="@string.Join(",", g.CanDonateTo().Select(x => x.Label()))" /><span>@g.Label()</span></label>
-                        }
-                    </div>
-                    <span asp-validation-for="BloodGroup"></span>
+    <div class="page-head"><h1>@T["Become a donor"] @if (!T.IsBn) {
+        <span class="bn">রক্তদাতা হোন</span>
+    }
+</h1><p>@T["Register once. You'll get an SMS only when a patient near you needs your blood group and you're fit to give."]</p></div>
+<div class="row g-4 mt-1">
+    <div class="col-lg-7">
+        <form asp-action="Register" method="post" class="panel d-grid gap-3" id="regForm">
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+            <div class="small text-muted"><i class="bi bi-info-circle"></i> @T["Please type your name and address in English."]</div>
+            <div>
+                <span class="form-label d-block">@T["Your blood group"]</span>
+                <div class="gpick">
+                    @foreach (var g in BloodGroups.All)
+                    {
+                        <label><input type="radio" asp-for="BloodGroup" value="@g" data-gives="@string.Join(",", g.CanDonateTo().Select(x => x.Label()))" /><span>@g.Label()</span></label>
+                    }
                 </div>
-                <div class="row g-3">
-                    <div class="col-sm-6"><label asp-for="FullName" class="form-label"></label><input asp-for="FullName" class="form-control" placeholder="As on NID" /><span asp-validation-for="FullName"></span></div>
-                    <div class="col-sm-6"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" placeholder="01XXXXXXXXX" inputmode="numeric" autocomplete="username" /><span asp-validation-for="Phone"></span></div>
-                </div>
-                <div class="row g-3">
-                    <div class="col-sm-4"><label asp-for="Gender" class="form-label"></label><select asp-for="Gender" asp-items="Html.GetEnumSelectList<Gender>()" class="form-select"></select></div>
-                    <div class="col-sm-4"><label asp-for="DateOfBirth" class="form-label"></label><input asp-for="DateOfBirth" class="form-control" data-elig /><span asp-validation-for="DateOfBirth"></span></div>
-                    <div class="col-sm-4"><label asp-for="WeightKg" class="form-label"></label><input asp-for="WeightKg" class="form-control" type="number" data-elig /><span asp-validation-for="WeightKg"></span></div>
-                </div>
-                <div class="row g-3">
-                    <div class="col-sm-6"><label asp-for="AreaId" class="form-label"></label><select asp-for="AreaId" asp-items="Model.Areas" class="form-select"><option value="">Choose block</option></select><span asp-validation-for="AreaId"></span></div>
-                    <div class="col-sm-6"><label asp-for="Address" class="form-label"></label><input asp-for="Address" class="form-control" /></div>
-                </div>
-                <div class="row g-3">
-                    <div class="col-sm-6"><label asp-for="LastDonationDate" class="form-label"></label><input asp-for="LastDonationDate" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" data-elig /><div class="form-text">Leave empty if you've never donated.</div></div>
-                    <div class="col-sm-6"><label asp-for="Email" class="form-label"></label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email"></span></div>
-                </div>
-                <div class="row g-3">
-                    <div class="col-sm-6"><label asp-for="Password" class="form-label"></label><input asp-for="Password" class="form-control" autocomplete="new-password" /><span asp-validation-for="Password"></span></div>
-                    <div class="col-sm-6"><label asp-for="ConfirmPassword" class="form-label"></label><input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" /><span asp-validation-for="ConfirmPassword"></span></div>
-                </div>
-                <div class="form-check"><input asp-for="HealthDeclaration" class="form-check-input" data-elig /><label asp-for="HealthDeclaration" class="form-check-label">In the last 6 months I have had no surgery, tattoo, jaundice or malaria, and I am not taking antibiotics.</label></div>
-                <div class="form-check"><input asp-for="ConsentAlerts" class="form-check-input" /><label asp-for="ConsentAlerts" class="form-check-label">Send me SMS alerts when my blood group is needed. I can pause alerts any time.</label></div>
-                <div class="d-flex justify-content-end border-top pt-3"><button class="btn btn-primary btn-lg" type="submit">Register as donor</button></div>
-                <p class="small text-muted mb-0">Already registered? <a asp-action="Login">Sign in</a></p>
-            </form>
-        </div>
-        <div class="col-lg-5">
-            <aside class="sticky-side d-grid gap-3">
-                <div class="elig-box no" id="eligBox"><h3>Fill in your details</h3><div class="small">We'll check the donation rules as you type.</div></div>
-                <div class="panel">
-                    <div class="eyebrow mb-2">Who you can help</div>
-                    <div class="compat" id="gives">@foreach (var g in BloodGroups.All) { <span data-g="@g.Label()">@g.Label()</span> }</div>
-                    <p class="small text-muted mt-2 mb-0" id="givesText">Pick your group to see which patients can receive your blood.</p>
-                </div>
-                <div class="panel small">
-                    <div class="eyebrow mb-2">Donation rules</div>
-                    <ul class="mb-0 ps-3">
-                        <li>Age @rules.MinAge to @rules.MaxAge years</li>
-                        <li>Weight at least @rules.MinWeightKg kg</li>
-                        <li>At least @rules.MinDaysBetweenDonations days since your last donation</li>
-                    </ul>
-                </div>
-            </aside>
-        </div>
+                <span asp-validation-for="BloodGroup"></span>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="FullName" class="form-label">@T["Full name"]</label><input asp-for="FullName" class="form-control" placeholder="@T["As on NID"]" /><span asp-validation-for="FullName"></span></div>
+                <div class="col-sm-6"><label asp-for="Phone" class="form-label">@T["Mobile number"]</label><input asp-for="Phone" class="form-control" placeholder="01XXXXXXXXX" inputmode="numeric" autocomplete="username" /><span asp-validation-for="Phone"></span></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-4"><label asp-for="Gender" class="form-label">@T["Gender"]</label><select asp-for="Gender" asp-items="@(Html.GetEnumSelectList<Gender>().Select(i => new SelectListItem(T[i.Text], i.Value, i.Selected)))" class="form-select"></select></div>
+                <div class="col-sm-4"><label asp-for="DateOfBirth" class="form-label">@T["Date of birth"]</label><input asp-for="DateOfBirth" class="form-control" data-elig /><span asp-validation-for="DateOfBirth"></span></div>
+                <div class="col-sm-4"><label asp-for="WeightKg" class="form-label">@T["Weight (kg)"]</label><input asp-for="WeightKg" class="form-control" type="number" data-elig /><span asp-validation-for="WeightKg"></span></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="AreaId" class="form-label">@T["Block in Ward 48"]</label><select asp-for="AreaId" asp-items="Model.Areas" class="form-select"><option value="">@T["Choose block"]</option></select><span asp-validation-for="AreaId"></span></div>
+                <div class="col-sm-6"><label asp-for="Address" class="form-label">@T["House / road (optional)"]</label><input asp-for="Address" class="form-control" /><span asp-validation-for="Address"></span></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="LastDonationDate" class="form-label">@T["Last donation date"]</label><input asp-for="LastDonationDate" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" data-elig /><div class="form-text">@T["Leave empty if you've never donated."]</div></div>
+                <div class="col-sm-6"><label asp-for="Email" class="form-label">@T["Email (optional)"]</label><input asp-for="Email" class="form-control" /><span asp-validation-for="Email"></span></div>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-6"><label asp-for="Password" class="form-label">@T["Password"]</label><input asp-for="Password" class="form-control" autocomplete="new-password" /><span asp-validation-for="Password"></span></div>
+                <div class="col-sm-6"><label asp-for="ConfirmPassword" class="form-label">@T["Confirm password"]</label><input asp-for="ConfirmPassword" class="form-control" autocomplete="new-password" /><span asp-validation-for="ConfirmPassword"></span></div>
+            </div>
+            <div class="form-check"><input asp-for="HealthDeclaration" class="form-check-input" data-elig /><label asp-for="HealthDeclaration" class="form-check-label">@T["In the last 6 months I have had no surgery, tattoo, jaundice or malaria, and I am not taking antibiotics."]</label></div>
+            <div class="form-check"><input asp-for="ConsentAlerts" class="form-check-input" /><label asp-for="ConsentAlerts" class="form-check-label">@T["Send me SMS alerts when my blood group is needed. I can pause alerts any time."]</label></div>
+            <div class="d-flex justify-content-end border-top pt-3"><button class="btn btn-primary btn-lg" type="submit">@T["Register as donor"]</button></div>
+            <p class="small text-muted mb-0">@T["Already registered?"] <a asp-action="Login">@T["Sign in"]</a></p>
+        </form>
     </div>
+    <div class="col-lg-5">
+        <aside class="sticky-side d-grid gap-3">
+            <div class="elig-box no" id="eligBox"><h3>@T["Fill in your details"]</h3><div class="small">@T["We'll check the donation rules as you type."]</div></div>
+            <div class="panel">
+                <div class="eyebrow mb-2">@T["Who you can help"]</div>
+                <div class="compat" id="gives">@foreach (var g in BloodGroups.All) {
+                    <span data-g="@g.Label()">@g.Label()</span>
+                }
+            </div>
+            <p class="small text-muted mt-2 mb-0" id="givesText">@T["Pick your group to see which patients can receive your blood."]</p>
+        </div>
+        <div class="panel small">
+            <div class="eyebrow mb-2">@T["Donation rules"]</div>
+            <ul class="mb-0 ps-3">
+                <li>@T.F("Age {0} to {1} years", rules.MinAge, rules.MaxAge)</li>
+                <li>@T.F("Weight at least {0} kg", rules.MinWeightKg)</li>
+                <li>@T.F("At least {0} days since your last donation", rules.MinDaysBetweenDonations)</li>
+            </ul>
+        </div>
+    </aside>
+</div>
+</div>
 </div>
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script>
-    (function () {
-        const R = { minAge: @rules.MinAge, maxAge: @rules.MaxAge, minW: @rules.MinWeightKg, gap: @rules.MinDaysBetweenDonations };
-        const f = document.getElementById("regForm"), box = document.getElementById("eligBox");
-        function check() {
-            const dob = f.DateOfBirth.value, w = +f.WeightKg.value, last = f.LastDonationDate.value, ok = f.HealthDeclaration.checked;
-            const issues = [];
-            if (dob) { const age = (Date.now() - new Date(dob)) / 3.15576e10; if (age < R.minAge || age > R.maxAge) issues.push(`Donors must be ${R.minAge} to ${R.maxAge} years old.`); }
-            if (w && w < R.minW) issues.push(`Minimum weight is ${R.minW} kg.`);
-            if (last) { const days = Math.floor((Date.now() - new Date(last)) / 864e5); if (days < R.gap) { const next = new Date(new Date(last).getTime() + R.gap * 864e5); issues.push(`You last gave ${days} days ago. You can give again on ${next.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`); } }
-            if (!ok) issues.push("Tick the health declaration once it's true for you.");
-            if (!dob || !w) { box.className = "elig-box no"; box.innerHTML = "<h3>Fill in your details</h3><div class='small'>We'll check the donation rules as you type.</div>"; return; }
-            box.className = "elig-box " + (issues.length ? "no" : "ok");
-            box.innerHTML = issues.length
-                ? `<h3 style="color:var(--warn)">Not eligible yet</h3><ul class="small mb-1 ps-3">${issues.map(i => `<li>${i}</li>`).join("")}</ul><div class="small">You can still register. Alerts start once you're eligible.</div>`
-                : `<h3 style="color:var(--ok)">You can donate</h3><div class="small">You meet the basic rules. Thank you for signing up.</div>`;
-        }
-        function gives() {
-            const g = f.querySelector("input[name=BloodGroup]:checked");
-            if (!g) return;
-            const list = g.dataset.gives.split(",");
-            document.querySelectorAll("#gives span").forEach(s => s.classList.toggle("on", list.includes(s.dataset.g)));
-            document.getElementById("givesText").textContent = list.length === 8
-                ? "O− is the universal donor. You can help any patient, so you'll be called often in emergencies."
-                : "Your blood can go to patients with " + list.join(", ") + ".";
-        }
-        f.addEventListener("input", () => { check(); gives(); });
-        check(); gives();
-    })();
+        (function () {
+            const tx = @Json.Serialize(new Dictionary<string, object>
+                    {
+                        ["bn"] = T.IsBn,
+                        ["age"] = T["Donors must be {0} to {1} years old."],
+                        ["wt"] = T["Minimum weight is {0} kg."],
+                        ["last"] = T["You last gave {0} days ago. You can give again on {1}."],
+                        ["decl"] = T["Tick the health declaration once it's true for you."],
+                        ["fill"] = T["Fill in your details"],
+                        ["fillSub"] = T["We'll check the donation rules as you type."],
+                        ["no"] = T["Not eligible yet"],
+                        ["still"] = T["You can still register. Alerts start once you're eligible."],
+                        ["yes"] = T["You can donate"],
+                        ["meet"] = T["You meet the basic rules. Thank you for signing up."],
+                        ["uni"] = T["O− is the universal donor. You can help any patient, so you'll be called often in emergencies."],
+                        ["goes"] = T["Your blood can go to patients with {0}."]
+                    });
+            const fm = (t, ...a) => t.replace(/\{(\d)\}/g, (m, i) => a[+i]);
+            const dg = v => tx.bn ? String(v).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]) : v;
+            const R = { minAge: @rules.MinAge, maxAge: @rules.MaxAge, minW: @rules.MinWeightKg, gap: @rules.MinDaysBetweenDonations };
+            const f = document.getElementById("regForm"), box = document.getElementById("eligBox");
+            function check() {
+                const dob = f.DateOfBirth.value, w = +f.WeightKg.value, last = f.LastDonationDate.value, ok = f.HealthDeclaration.checked;
+                const issues = [];
+                if (dob) { const age = (Date.now() - new Date(dob)) / 3.15576e10; if (age < R.minAge || age > R.maxAge) issues.push(fm(tx.age, dg(R.minAge), dg(R.maxAge))); }
+                if (w && w < R.minW) issues.push(fm(tx.wt, dg(R.minW)));
+                if (last) { const days = Math.floor((Date.now() - new Date(last)) / 864e5); if (days < R.gap) { const next = new Date(new Date(last).getTime() + R.gap * 864e5); issues.push(fm(tx.last, dg(days), next.toLocaleDateString(tx.bn ? "bn-BD" : "en-GB", { day: "numeric", month: "short", year: "numeric" }))); } }
+                if (!ok) issues.push(tx.decl);
+                if (!dob || !w) { box.className = "elig-box no"; box.innerHTML = "<h3>" + tx.fill + "</h3><div class='small'>" + tx.fillSub + "</div>"; return; }
+                box.className = "elig-box " + (issues.length ? "no" : "ok");
+                box.innerHTML = issues.length
+                    ? `<h3 style="color:var(--warn)">${tx.no}</h3><ul class="small mb-1 ps-3">${issues.map(i => `<li>${i}</li>`).join("")}</ul><div class="small">${tx.still}</div>`
+                    : `<h3 style="color:var(--ok)">${tx.yes}</h3><div class="small">${tx.meet}</div>`;
+            }
+            function gives() {
+                const g = f.querySelector("input[name=BloodGroup]:checked");
+                if (!g) return;
+                const list = g.dataset.gives.split(",");
+                document.querySelectorAll("#gives span").forEach(s => s.classList.toggle("on", list.includes(s.dataset.g)));
+                document.getElementById("givesText").textContent = list.length === 8
+                    ? tx.uni
+                    : fm(tx.goes, list.join(", "));
+            }
+            f.addEventListener("input", () => { check(); gives(); });
+            check(); gives();
+        })();
     </script>
 }
