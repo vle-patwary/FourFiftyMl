@@ -8,7 +8,7 @@
         areas = Model.Pins.Select(p => new
         {
             id = p.Area.Id,
-            name = p.Area.Name,
+            name = T.IsBn && p.Area.NameBn != null ? p.Area.NameBn : p.Area.Name,
             x = p.Area.MapX,
             y = p.Area.MapY,
             total = p.Total,
@@ -490,19 +490,19 @@
 </style>
 
 <div class="wm" id="wm-@uid">
-    <div class="wm-chips" role="group" aria-label="Filter donors by blood group"></div>
+    <div class="wm-chips" role="group" aria-label="@T["Filter donors by blood group"]"></div>
     <div class="wm-box">
-        <div class="wm-badge"><b>Ward 48</b> · 2.40 km² · ~72,800 people</div>
-        <div class="wm-live"><i></i>Live</div>
-        <svg viewBox="300 180 740 730" role="img" aria-label="Map of Ward 48 showing eligible donors in each block and open blood requests"></svg>
-        <div class="wm-zoom"><button type="button" class="zin" aria-label="Zoom in">+</button><button type="button" class="zout" aria-label="Zoom out">&minus;</button></div>
+        <div class="wm-badge"><b>@T["Ward 48"]</b> · @T["2.40 km² · ~72,800 people"]</div>
+        <div class="wm-live"><i></i>@T["Live"]</div>
+        <svg viewBox="300 180 740 730" role="img" aria-label="@T["Map of Ward 48 showing eligible donors in each block and open blood requests"]"></svg>
+        <div class="wm-zoom"><button type="button" class="zin" aria-label="@T["Zoom in"]">+</button><button type="button" class="zout" aria-label="@T["Zoom out"]">&minus;</button></div>
         <div class="wm-tip"></div>
     </div>
     <div class="wm-detail" aria-live="polite"></div>
     <div class="wm-legend">
-        <span><i style="background:#fff;border:2px solid var(--brand)"></i>Donors who can give today</span>
-        <span><i style="background:var(--brand)"></i>Open request</span>
-        <span><i style="background:var(--brand);opacity:.25"></i>Denser = more donors</span>
+        <span><i style="background:#fff;border:2px solid var(--brand)"></i>@T["Donors who can give today"]</span>
+        <span><i style="background:var(--brand)"></i>@T["Open request"]</span>
+        <span><i style="background:var(--brand);opacity:.25"></i>@T["Denser = more donors"]</span>
     </div>
 </div>
 <script type="application/json" id="wm-data-@uid">@Html.Raw(json)</script>
@@ -515,6 +515,35 @@
         var D = JSON.parse(document.getElementById('wm-data-@uid').textContent);
         var UID = '@uid';
         var MPU = D.mpu;
+        var tx = @Json.Serialize(new Dictionary<string, object>
+                {
+                    ["bn"] = T.IsBn,
+                    ["all"] = T["All"],
+                    ["rail"] = T["Dhaka–Chattogram rail line"],
+                    ["tip"] = T["{0} · {1} can give"],
+                    ["aria"] = T["{0}: {1} donors can give today"],
+                    ["reqAria"] = T["Open request {0} for {1}"],
+                    ["m"] = T["{0} m"],
+                    ["km"] = T["{0} km"],
+                    ["allGroups"] = T["All blood groups"],
+                    ["donorsOf"] = T["{0} donors"],
+                    ["summary"] = T["{0} donors can give today across {1} blocks. {2}"],
+                    ["openReqs"] = T["{0} open requests"],
+                    ["openReq"] = T["{0} open request"],
+                    ["select"] = T["Select a block for its donors, or a red marker to see who would be alerted."],
+                    ["canGiveReg"] = T["{0} can give today · {1} registered"],
+                    ["canGiveWith"] = T["{0} can give today with {1}"],
+                    ["regIn"] = T["{0} registered donors in this block"],
+                    ["see"] = T["See donors"],
+                    ["needed"] = T["{0} needed · {1}"],
+                    ["compat"] = T["<b>{0}</b> compatible donors can be alerted. Nearest first: <b>{1}</b>."],
+                    ["none"] = T["none yet"],
+                    ["ring"] = T["Dashed circle shows 500 m."],
+                    ["help"] = T["I can help"],
+                    ["urg"] = new Dictionary<string, string> { ["Critical"] = T["Critical"], ["Urgent"] = T["Urgent"], ["Planned"] = T["Planned"] }
+                });
+        function dg(v) { return tx.bn ? String(v).replace(/\d/g, function (d) { return '০১২৩৪৫৬৭৮৯'[d]; }) : v; }
+        function fm(t) { var a = arguments; return t.replace(/\{(\d)\}/g, function (m, i) { return a[+i + 1]; }); }
         var RECEIVE = { 'O-': ['O-'], 'O+': ['O+', 'O-'], 'A-': ['A-', 'O-'], 'A+': ['A+', 'A-', 'O+', 'O-'], 'B-': ['B-', 'O-'], 'B+': ['B+', 'B-', 'O+', 'O-'], 'AB-': ['AB-', 'A-', 'B-', 'O-'], 'AB+': ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'] };
         var GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
         var AREAS = D.areas, REQS = D.requests;
@@ -539,7 +568,7 @@
         el('polygon', { points: D.polygon, 'class': 'wm-ward' });
         el('path', { id: 'wmrail-' + UID, d: 'M808 180 L738 910', 'class': 'wm-rail' });
         el('path', { d: 'M808 180 L738 910', 'class': 'wm-sleepers' });
-        el('text', { 'class': 'wm-rail-t', transform: 'translate(770 470) rotate(-84)' }, null, 'Dhaka–Chattogram rail line');
+        el('text', { 'class': 'wm-rail-t', transform: 'translate(770 470) rotate(-84)' }, null, tx.rail);
 
         // one train, one direction
         (function () {
@@ -569,12 +598,12 @@
             var g = el('g', { 'class': 'wm-pin', tabindex: 0, role: 'button' }, layerPins);
             var glow = el('circle', { 'class': 'wm-glow', cx: a.x, cy: a.y, r: 60, fill: 'url(#wmgl-' + UID + ')' }, g);
             var disc = el('circle', { 'class': 'wm-disc', cx: a.x, cy: a.y, r: 20 }, g);
-            var num = el('text', { 'class': 'wm-num', x: a.x, y: a.y + 5.5 }, g, '0');
+            var num = el('text', { 'class': 'wm-num', x: a.x, y: a.y + 5.5 }, g, dg(0));
             var nm = el('text', { 'class': 'wm-nm', x: a.x, y: a.y + 40 }, g, a.name);
             pins[a.id] = { g: g, glow: glow, disc: disc, num: num, nm: nm, shown: 0 };
             g.addEventListener('click', function (e) { e.stopPropagation(); select({ t: 'a', id: a.id }); });
             g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ t: 'a', id: a.id }); } });
-            g.addEventListener('mouseenter', function () { tip(a.x, a.y - radius(cnt(a, filter)) - 8, a.name + ' · ' + cnt(a, filter) + ' can give'); });
+            g.addEventListener('mouseenter', function () { tip(a.x, a.y - radius(cnt(a, filter)) - 8, fm(tx.tip, a.name, dg(cnt(a, filter)))); });
             g.addEventListener('mouseleave', untip);
         });
 
@@ -583,20 +612,20 @@
             var a = byId[r.areaId]; if (!a) return;
             var k = slot[a.id] || 0; slot[a.id] = k + 1;
             var x = a.x + 30 + k * 16, y = a.y - 30 - k * 8; r.x = x; r.y = y;
-            var g = el('g', { 'class': 'wm-rq', tabindex: 0, role: 'button', 'aria-label': 'Open request ' + L(r.group) + ' for ' + r.name }, layerReq);
+            var g = el('g', { 'class': 'wm-rq', tabindex: 0, role: 'button', 'aria-label': fm(tx.reqAria, L(r.group), r.name) }, layerReq);
             el('circle', { 'class': 'rp', cx: x, cy: y, r: 10 }, g); el('circle', { 'class': 'rp b', cx: x, cy: y, r: 10 }, g);
             el('circle', { 'class': 'core', cx: x, cy: y, r: 11 }, g); el('text', { x: x, y: y + 3.2 }, g, L(r.group));
             reqEls[r.id] = g;
             g.addEventListener('click', function (e) { e.stopPropagation(); select({ t: 'r', id: r.id }); });
             g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ t: 'r', id: r.id }); } });
-            g.addEventListener('mouseenter', function () { tip(x, y - 18, L(r.group) + ' · ' + r.urgency); });
+            g.addEventListener('mouseenter', function () { tip(x, y - 18, L(r.group) + ' · ' + (tx.urg[r.urgency] || r.urgency)); });
             g.addEventListener('mouseleave', untip);
         });
         svg.addEventListener('click', function () { select(null); });
 
         // ----- chips -----
         ['All'].concat(GROUPS).forEach(function (f) {
-            var b = document.createElement('button'); b.type = 'button'; b.className = 'wm-chip'; b.textContent = L(f); b.setAttribute('aria-pressed', f === 'All');
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'wm-chip'; b.textContent = f === 'All' ? tx.all : L(f); b.setAttribute('aria-pressed', f === 'All');
             b.onclick = function () { filter = f;[].forEach.call(chipsEl.children, function (c) { c.setAttribute('aria-pressed', c === b); }); render(); };
             chipsEl.appendChild(b);
         });
@@ -613,11 +642,11 @@
 
         function tween(p, to) {
             var from = p.shown, t0 = performance.now(); p.shown = to;
-            if (reduce || from === to) { p.num.textContent = to; return; }
-            (function f(now) { var k = Math.min(1, (now - t0) / 450); p.num.textContent = Math.round(from + (to - from) * k); if (k < 1) requestAnimationFrame(f); })(t0);
+            if (reduce || from === to) { p.num.textContent = dg(to); return; }
+            (function f(now) { var k = Math.min(1, (now - t0) / 450); p.num.textContent = dg(Math.round(from + (to - from) * k)); if (k < 1) requestAnimationFrame(f); })(t0);
         }
         function dist(a, b) { return Math.round(Math.hypot(a.x - b.x, a.y - b.y) * MPU / 10) * 10; }
-        function fmt(m) { return m < 1000 ? m + ' m' : (m / 1000).toFixed(1) + ' km'; }
+        function fmt(m) { return m < 1000 ? fm(tx.m, dg(m)) : fm(tx.km, dg((m / 1000).toFixed(1))); }
         function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
         function reqById(id) { return REQS.filter(function (q) { return q.id === id; })[0]; }
 
@@ -629,7 +658,7 @@
                 p.glow.setAttribute('r', n ? r * 2.6 : 0); p.glow.style.opacity = n ? Math.min(1, .35 + n / max) : 0;
                 p.g.classList.toggle('dim', n === 0);
                 p.g.classList.toggle('sel', !!sel && sel.t === 'a' && sel.id === a.id);
-                p.g.setAttribute('aria-label', a.name + ': ' + n + ' donors can give today');
+                p.g.setAttribute('aria-label', fm(tx.aria, a.name, dg(n)));
                 tween(p, n);
             });
             REQS.forEach(function (r) { if (reqEls[r.id]) reqEls[r.id].classList.toggle('sel', !!sel && sel.t === 'r' && sel.id === r.id); });
@@ -660,7 +689,7 @@
             var s = '<div class="wm-groups">';
             GROUPS.forEach(function (g) {
                 var v = a ? (a.byGroup[g] || 0) : AREAS.reduce(function (t, x) { return t + (x.byGroup[g] || 0); }, 0);
-                s += '<div class="wm-g' + (g === filter ? ' hot' : '') + (v ? '' : ' zero') + '"><b>' + v + '</b>' + L(g) + '</div>';
+                s += '<div class="wm-g' + (g === filter ? ' hot' : '') + (v ? '' : ' zero') + '"><b>' + dg(v) + '</b>' + L(g) + '</div>';
             });
             return s + '</div>';
         }
@@ -669,17 +698,19 @@
             var h = '';
             if (!sel) {
                 var tot = 0; AREAS.forEach(function (a) { tot += cnt(a, filter); });
-                h = '<h3>' + (filter === 'All' ? 'All blood groups' : L(filter) + ' donors') + '</h3><p class="sub">' + tot + ' donors can give today across ' + AREAS.length + ' blocks. ' + REQS.length + ' open request' + (REQS.length === 1 ? '' : 's') + '.</p>' + groupsHtml(null) +
-                    '<div class="wm-row"><span>Select a block for its donors, or a red marker to see who would be alerted.</span></div>';
+                var reqs = fm(REQS.length === 1 ? tx.openReq : tx.openReqs, dg(REQS.length));
+                h = '<h3>' + (filter === 'All' ? tx.allGroups : fm(tx.donorsOf, L(filter))) + '</h3><p class="sub">' + fm(tx.summary, dg(tot), dg(AREAS.length), reqs) + '</p>' + groupsHtml(null) +
+                    '<div class="wm-row"><span>' + tx.select + '</span></div>';
             } else if (sel.t === 'a') {
                 var a = byId[sel.id], n = cnt(a, filter), nr = REQS.filter(function (r) { return r.areaId === a.id; }).length;
-                h = '<h3>' + esc(a.name) + (nr ? '<span class="wm-tag">' + nr + ' open request' + (nr > 1 ? 's' : '') + '</span>' : '') + '</h3><p class="sub">' + n + ' can give today' + (filter === 'All' ? ' · ' + a.total + ' registered' : ' with ' + L(filter)) + '</p>' + groupsHtml(a) +
-                    '<div class="wm-row"><span>' + a.total + ' registered donors in this block</span>' + (a.url ? '<a class="wm-go" href="' + esc(a.url) + '">See donors</a>' : '') + '</div>';
+                h = '<h3>' + esc(a.name) + (nr ? '<span class="wm-tag">' + fm(nr > 1 ? tx.openReqs : tx.openReq, dg(nr)) + '</span>' : '') + '</h3><p class="sub">' +
+                    (filter === 'All' ? fm(tx.canGiveReg, dg(n), dg(a.total)) : fm(tx.canGiveWith, dg(n), L(filter))) + '</p>' + groupsHtml(a) +
+                    '<div class="wm-row"><span>' + fm(tx.regIn, dg(a.total)) + '</span>' + (a.url ? '<a class="wm-go" href="' + esc(a.url) + '">' + tx.see + '</a>' : '') + '</div>';
             } else {
                 var r = reqById(sel.id), c = compat(r), sum = c.reduce(function (s, x) { return s + x.n; }, 0), near = c[0];
-                h = '<h3>' + L(r.group) + ' needed · ' + esc(r.name) + '<span class="wm-tag">' + esc(r.urgency) + '</span></h3><p class="sub">' + esc(r.hospital) + '</p>' +
-                    '<p style="margin:0;font-size:14px"><b>' + sum + '</b> compatible donors can be alerted. Nearest first: <b>' + (near ? esc(near.a.name) + ' (' + fmt(near.d) + ')' : 'none yet') + '</b>.</p>' +
-                    '<div class="wm-row"><span>Dashed circle shows 500 m.</span><a class="wm-go" href="' + esc(r.url) + '">I can help</a></div>';
+                h = '<h3>' + fm(tx.needed, L(r.group), esc(r.name)) + '<span class="wm-tag">' + esc(tx.urg[r.urgency] || r.urgency) + '</span></h3><p class="sub">' + esc(r.hospital) + '</p>' +
+                    '<p style="margin:0;font-size:14px">' + fm(tx.compat, dg(sum), near ? esc(near.a.name) + ' (' + fmt(near.d) + ')' : tx.none) + '</p>' +
+                    '<div class="wm-row"><span>' + tx.ring + '</span><a class="wm-go" href="' + esc(r.url) + '">' + tx.help + '</a></div>';
             }
             detailEl.innerHTML = h;
         }
